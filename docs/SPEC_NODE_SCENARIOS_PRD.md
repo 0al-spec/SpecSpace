@@ -100,7 +100,7 @@ Show **No scenarios declared** for explicit empty input and a short reason for a
 | Accessibility and text handling | Keyboard navigation reaches any disclosure. Screen readers expose the section and native step list. Long lines and example tables work in a narrow pane. Text resembling markup displays literally. |
 | Evidence boundary | Acceptance counts, evidence, lifecycle and readiness indicators are identical before and after scenario projection. |
 
-These checks verify what a reviewer can read. Execution of the camera camera scenarios and future Gherkin exchange remain separate.
+These checks verify what a reviewer can read. Execution of the camera scenarios and future Gherkin exchange remain separate.
 
 ## Delivery
 
