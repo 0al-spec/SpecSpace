@@ -130,6 +130,7 @@ describe("SpecGraph canvas subtree collapse", () => {
 
     expect(model.childCountsByNodeId.get("ROOT")).toBe(2);
     expect(model.childCountsByNodeId.get("A")).toBe(1);
+    expect(model.descendantIdsByNodeId.get("ROOT")).toEqual(new Set(["A", "A1", "B"]));
     expect(model.descendantCountsByNodeId.get("ROOT")).toBe(3);
     expect(model.descendantCountsByNodeId.get("A")).toBe(1);
     expect(model.hiddenDescendantCountsByNodeId.get("ROOT")).toBe(3);
