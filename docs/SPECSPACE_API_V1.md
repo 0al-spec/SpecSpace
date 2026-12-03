@@ -186,6 +186,10 @@ Returns raw node detail:
 
 Unknown node ids return `404`.
 
+For detail with `data.kind: BoundarySpec`, the inspector reads the author's
+`data.scope.includes` and `data.scope.excludes`. Native SpecGraph detail
+uses `scope.in` and `scope.out` in the top-level or nested spec scope.
+
 Providers may include `scenario_projection` beside `data`. Version
 `spec_node_scenarios/v1` defines `absent`, `empty`, `present`,
 `unavailable`, and `invalid`. A `present` projection contains exactly

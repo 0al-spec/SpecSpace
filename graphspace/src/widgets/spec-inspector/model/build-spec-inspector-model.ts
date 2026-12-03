@@ -15,8 +15,7 @@ import type {
   SpecTextItem,
 } from "./types";
 
-const byNodeId = (a: SpecRelation, b: SpecRelation) =>
-  a.nodeId.localeCompare(b.nodeId);
+const byNodeId = (a: SpecRelation, b: SpecRelation) => a.nodeId.localeCompare(b.nodeId);
 
 function relationFromId(
   nodeId: string,
@@ -38,12 +37,12 @@ function findEdge(
   sourceId: string,
   targetId: string,
 ): SpecEdge | null {
-  return edges.find(
-    (edge) =>
-      edge.edge_kind === edgeKind &&
-      edge.source_id === sourceId &&
-      edge.target_id === targetId,
-  ) ?? null;
+  return (
+    edges.find(
+      (edge) =>
+        edge.edge_kind === edgeKind && edge.source_id === sourceId && edge.target_id === targetId,
+    ) ?? null
+  );
 }
 
 function uniqueSorted(ids: Iterable<string>): string[] {
@@ -99,9 +98,10 @@ function buildScope(detail: SpecNodeDetail): SpecScopeGroup | null {
   const rawScope = asRecord(detail.scope) ?? asRecord(spec?.scope);
   if (!rawScope) return null;
 
+  const boundary = detail.kind === "BoundarySpec";
   const scope = {
-    in: stringArray(rawScope.in),
-    out: stringArray(rawScope.out),
+    in: stringArray(boundary ? rawScope.includes : rawScope.in),
+    out: stringArray(boundary ? rawScope.excludes : rawScope.out),
   };
 
   return scope.in.length > 0 || scope.out.length > 0 ? scope : null;
@@ -147,7 +147,7 @@ function buildEvidence(detail: SpecNodeDetail): SpecEvidenceItem[] {
     const record = asRecord(item);
     return {
       criterion: record
-        ? asString(record.criterion) ?? stringifyUnknown(record.criterion)
+        ? (asString(record.criterion) ?? stringifyUnknown(record.criterion))
         : stringifyUnknown(item),
       evidence: record ? asString(record.evidence) : null,
     };
@@ -196,12 +196,8 @@ function buildDetailModel(detail: SpecNodeDetail | null): SpecInspectorDetailMod
     acceptance,
     evidence,
     terminology: buildTerminology(detail),
-    decisions: Array.isArray(spec?.decisions)
-      ? spec.decisions.map(decisionFromUnknown)
-      : [],
-    invariants: Array.isArray(spec?.invariants)
-      ? spec.invariants.map(decisionFromUnknown)
-      : [],
+    decisions: Array.isArray(spec?.decisions) ? spec.decisions.map(decisionFromUnknown) : [],
+    invariants: Array.isArray(spec?.invariants) ? spec.invariants.map(decisionFromUnknown) : [],
     inputs: stringArray(detail.inputs),
     outputs: stringArray(detail.outputs),
     allowedPaths: stringArray(detail.allowed_paths),
@@ -219,18 +215,10 @@ export function buildSpecInspectorModel(
   const nodesById = new Map(nodes.map((candidate) => [candidate.node_id, candidate]));
 
   const dependsOn = uniqueSorted(node.depends_on).map((targetId) =>
-    relationFromId(
-      targetId,
-      nodesById,
-      findEdge(edges, "depends_on", node.node_id, targetId),
-    ),
+    relationFromId(targetId, nodesById, findEdge(edges, "depends_on", node.node_id, targetId)),
   );
   const refines = uniqueSorted(node.refines).map((targetId) =>
-    relationFromId(
-      targetId,
-      nodesById,
-      findEdge(edges, "refines", node.node_id, targetId),
-    ),
+    relationFromId(targetId, nodesById, findEdge(edges, "refines", node.node_id, targetId)),
   );
   const refinedBy = edges
     .filter((edge) => edge.edge_kind === "refines" && edge.target_id === node.node_id)
