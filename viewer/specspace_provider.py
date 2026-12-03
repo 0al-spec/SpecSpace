@@ -39,6 +39,8 @@ from viewer import (
 from viewer.specpm import _build_specpm_lifecycle
 
 SPECSPACE_API_VERSION = "v1"
+SCENARIO_PROJECTION_VERSION = "spec_node_scenarios/v1"
+SCENARIO_PROJECTION_MAX_BYTES = 64 * 1024
 HTTP_ARTIFACT_TIMEOUT_SECONDS = 10
 HTTP_ARTIFACT_CACHE_TTL_SECONDS = 30
 HTTP_ARTIFACT_MAX_BYTES = 10_000_000
@@ -52,7 +54,9 @@ BOOTSTRAP_WORKSPACE_ID = "specgraph-bootstrap"
 PRODUCT_WORKSPACE_DECISION_ARTIFACT = "runs/product_workspace_decisions.json"
 PRODUCT_WORKSPACE_DECISION_ARTIFACT_KIND = "specgraph_product_workspace_decision_index"
 PRODUCT_WORKSPACE_DECISION_CONTRACT_REF = "specgraph.product-workspace-decisions.v0.1"
-DECISION_LIFECYCLE_STATUSES = frozenset({"idea", "stub", "outlined", "specified", "linked", "reviewed", "frozen"})
+DECISION_LIFECYCLE_STATUSES = frozenset(
+    {"idea", "stub", "outlined", "specified", "linked", "reviewed", "frozen"}
+)
 PRODUCT_WORKSPACE_ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$")
 BOOTSTRAP_WORKSPACE_ALIASES = {"specgraph", "bootstrap", BOOTSTRAP_WORKSPACE_ID}
 DEFAULT_PRODUCT_WORKSPACE_CATALOG: tuple[dict[str, Any], ...] = (
@@ -93,6 +97,54 @@ def _read_regular_file(path: Path, *, max_bytes: int) -> bytes:
         return content
     finally:
         os.close(descriptor)
+
+
+def _scenario_finding(state: str, code: str) -> dict[str, Any]:
+    return {
+        "schema_version": SCENARIO_PROJECTION_VERSION,
+        "state": state,
+        "finding": {"code": code},
+    }
+
+
+def _read_scenario_projection(spec_dir: Path, node: dict[str, Any]) -> dict[str, Any] | None:
+    node_path = spec_dir / node["_file_name"]
+    sidecar = node_path.with_suffix(".scenarios.json")
+    try:
+        if not stat.S_ISREG(sidecar.lstat().st_mode) or node_path.is_symlink():
+            return _scenario_finding("invalid", "invalid_selection")
+        raw = _read_regular_file(sidecar, max_bytes=SCENARIO_PROJECTION_MAX_BYTES + 1024)
+    except FileNotFoundError:
+        return None
+    except OverflowError:
+        return _scenario_finding("unavailable", "size_limit")
+    except OSError:
+        return _scenario_finding("unavailable", "source_unavailable")
+
+    try:
+        record = json.loads(raw.decode("utf-8"))
+        projection = record.get("scenario_projection") if isinstance(record, dict) else None
+        if not isinstance(projection, dict):
+            return _scenario_finding("invalid", "invalid_projection")
+        size = len(
+            json.dumps(
+                projection, ensure_ascii=False, separators=(",", ":"), allow_nan=False
+            ).encode("utf-8")
+        )
+    except (ValueError, RecursionError):
+        return _scenario_finding("invalid", "invalid_projection")
+    if size > SCENARIO_PROJECTION_MAX_BYTES:
+        return _scenario_finding("unavailable", "size_limit")
+    if record.get("node_id") != node["id"] or record.get("node_sha256") != node["_source_sha256"]:
+        return _scenario_finding("unavailable", "source_mismatch")
+    source = projection.get("source")
+    if (
+        isinstance(source, dict)
+        and source.get("kind") == "specgraph_native"
+        and source.get("sha256") != node["_source_sha256"]
+    ):
+        return _scenario_finding("unavailable", "source_mismatch")
+    return projection
 
 
 def normalize_product_workspace_id(value: Any) -> str | None:
@@ -161,10 +213,10 @@ def _json_contains_workspace_identity(
 ) -> bool:
     if isinstance(value, dict):
         for key, item in value.items():
-            if (
-                key in WORKSPACE_IDENTITY_FIELD_NAMES
-                and item in {expected_workspace_id, expected_route}
-            ):
+            if key in WORKSPACE_IDENTITY_FIELD_NAMES and item in {
+                expected_workspace_id,
+                expected_route,
+            }:
                 return True
             if _json_contains_workspace_identity(
                 item,
@@ -223,7 +275,9 @@ class SpecSpaceProvider(Protocol):
 
     def read_spec_node(self, node_id: str) -> tuple[int, dict[str, Any]]: ...
 
-    def read_spec_markdown(self, root_id: str, options: spec_compile.CompileOptions) -> tuple[int, dict[str, Any]]: ...
+    def read_spec_markdown(
+        self, root_id: str, options: spec_compile.CompileOptions
+    ) -> tuple[int, dict[str, Any]]: ...
 
     def compile_spec_markdown(
         self,
@@ -234,11 +288,17 @@ class SpecSpaceProvider(Protocol):
         scope: str,
     ) -> tuple[int, dict[str, Any]]: ...
 
-    def read_recent_runs(self, *, limit: int, since_iso: str | None) -> tuple[int, dict[str, Any]]: ...
+    def read_recent_runs(
+        self, *, limit: int, since_iso: str | None
+    ) -> tuple[int, dict[str, Any]]: ...
 
-    def read_spec_activity(self, *, limit_raw: str | None, since_raw: str | None) -> tuple[int, dict[str, Any]]: ...
+    def read_spec_activity(
+        self, *, limit_raw: str | None, since_raw: str | None
+    ) -> tuple[int, dict[str, Any]]: ...
 
-    def read_implementation_work_index(self, *, limit_raw: str | None) -> tuple[int, dict[str, Any]]: ...
+    def read_implementation_work_index(
+        self, *, limit_raw: str | None
+    ) -> tuple[int, dict[str, Any]]: ...
 
     def read_proposal_spec_trace_index(self) -> tuple[int, dict[str, Any]]: ...
 
@@ -444,7 +504,11 @@ def compile_spec_markdown_with_provider(
     markdown = export_payload.get("markdown")
     manifest = export_payload.get("manifest")
     source = export_payload.get("source")
-    if not isinstance(markdown, str) or not isinstance(manifest, dict) or not isinstance(source, dict):
+    if (
+        not isinstance(markdown, str)
+        or not isinstance(manifest, dict)
+        or not isinstance(source, dict)
+    ):
         return HTTPStatus.INTERNAL_SERVER_ERROR, {
             "api_version": SPECSPACE_API_VERSION,
             "error": "Spec Markdown export response was incomplete.",
@@ -455,7 +519,7 @@ def compile_spec_markdown_with_provider(
     if limit_error is not None:
         return build_hyperprompt_compile_unavailable_response(handler, provider)
     work_dir = Path(getattr(server, "hyperprompt_work_dir"))
-    binary_path = str(getattr(server, "hyperprompt_resolved_binary") or getattr(server, "hyperprompt_binary"))
+    binary_path = str(server.hyperprompt_resolved_binary or server.hyperprompt_binary)
     default_binary = str(getattr(server, "hyperprompt_binary"))
     repo_root = Path(getattr(server, "repo_root"))
     compile_status, compile_payload = specspace_hyperprompt.compile_spec_markdown_export(
@@ -562,7 +626,9 @@ def build_artifact_catalog(
         payload["manifest"] = {
             "generated_at": manifest.get("generated_at"),
             "git": manifest.get("git") if isinstance(manifest.get("git"), dict) else None,
-            "safety_gate": manifest.get("safety_gate") if isinstance(manifest.get("safety_gate"), dict) else None,
+            "safety_gate": manifest.get("safety_gate")
+            if isinstance(manifest.get("safety_gate"), dict)
+            else None,
         }
     return payload
 
@@ -570,8 +636,7 @@ def build_artifact_catalog(
 def _manifest_declares(manifest: dict[str, Any], path: str) -> bool:
     files = manifest.get("files")
     return isinstance(files, list) and any(
-        isinstance(entry, dict) and safe_manifest_path(entry.get("path")) == path
-        for entry in files
+        isinstance(entry, dict) and safe_manifest_path(entry.get("path")) == path for entry in files
     )
 
 
@@ -579,7 +644,16 @@ def _manifest_digest(manifest: dict[str, Any], path: str) -> str | None:
     files = manifest.get("files")
     if not isinstance(files, list):
         return None
-    return next((entry.get("sha256") for entry in files if isinstance(entry, dict) and safe_manifest_path(entry.get("path")) == path and isinstance(entry.get("sha256"), str)), None)
+    return next(
+        (
+            entry.get("sha256")
+            for entry in files
+            if isinstance(entry, dict)
+            and safe_manifest_path(entry.get("path")) == path
+            and isinstance(entry.get("sha256"), str)
+        ),
+        None,
+    )
 
 
 def _decisions_unavailable(workspace_id: str) -> tuple[HTTPStatus, dict[str, Any]]:
@@ -619,7 +693,9 @@ def _validate_product_workspace_decisions(
         or payload.get("status") != "ready"
         or payload.get("workspace_id") != workspace_id
     ):
-        return _decisions_invalid(workspace_id, "artifact envelope or workspace identity does not match")
+        return _decisions_invalid(
+            workspace_id, "artifact envelope or workspace identity does not match"
+        )
     summary = payload.get("summary")
     decisions = payload.get("decisions")
     if not isinstance(summary, dict) or not isinstance(decisions, list):
@@ -631,13 +707,30 @@ def _validate_product_workspace_decisions(
     for item in decisions:
         if not isinstance(item, dict):
             return _decisions_invalid(workspace_id, "each Decision must be an object")
-        for field_name in ("id", "key", "title", "status", "created_at", "updated_at", "statement", "rationale"):
+        for field_name in (
+            "id",
+            "key",
+            "title",
+            "status",
+            "created_at",
+            "updated_at",
+            "statement",
+            "rationale",
+        ):
             value = item.get(field_name)
             if not isinstance(value, str) or not value:
-                return _decisions_invalid(workspace_id, f"Decision field {field_name} is missing or invalid")
+                return _decisions_invalid(
+                    workspace_id, f"Decision field {field_name} is missing or invalid"
+                )
         if item["status"] not in DECISION_LIFECYCLE_STATUSES:
-            return _decisions_invalid(workspace_id, "Decision status is not a recognized lifecycle value")
-        if not isinstance(item.get("revision"), int) or isinstance(item.get("revision"), bool) or item["revision"] <= 0:
+            return _decisions_invalid(
+                workspace_id, "Decision status is not a recognized lifecycle value"
+            )
+        if (
+            not isinstance(item.get("revision"), int)
+            or isinstance(item.get("revision"), bool)
+            or item["revision"] <= 0
+        ):
             return _decisions_invalid(workspace_id, "Decision revision must be a positive integer")
         provenance = item.get("provenance")
         if (
@@ -648,23 +741,33 @@ def _validate_product_workspace_decisions(
             return _decisions_invalid(workspace_id, "Decision provenance.authority is required")
         authored_by = provenance.get("authored_by")
         if authored_by is not None and (not isinstance(authored_by, str) or not authored_by):
-            return _decisions_invalid(workspace_id, "Decision provenance.authored_by must be a non-empty string")
+            return _decisions_invalid(
+                workspace_id, "Decision provenance.authored_by must be a non-empty string"
+            )
         sources = provenance.get("sources")
         if sources is not None:
             if not isinstance(sources, list):
-                return _decisions_invalid(workspace_id, "Decision provenance.sources must be a list")
+                return _decisions_invalid(
+                    workspace_id, "Decision provenance.sources must be a list"
+                )
             for source in sources:
                 if not isinstance(source, dict) or safe_manifest_path(source.get("doc")) is None:
-                    return _decisions_invalid(workspace_id, "each provenance source requires a safe relative doc")
+                    return _decisions_invalid(
+                        workspace_id, "each provenance source requires a safe relative doc"
+                    )
                 section = source.get("section")
                 if section is not None and (not isinstance(section, str) or not section):
-                    return _decisions_invalid(workspace_id, "provenance source section must be a non-empty string")
+                    return _decisions_invalid(
+                        workspace_id, "provenance source section must be a non-empty string"
+                    )
         source_ref = safe_manifest_path(item.get("source_ref"))
         if source_ref is None or not source_ref.startswith("specs/"):
             return _decisions_invalid(workspace_id, "source_ref must be a safe relative specs path")
         digest = item.get("source_sha256")
         if not isinstance(digest, str) or re.fullmatch(r"[0-9a-f]{64}", digest) is None:
-            return _decisions_invalid(workspace_id, "source_sha256 must be a lowercase SHA-256 digest")
+            return _decisions_invalid(
+                workspace_id, "source_sha256 must be a lowercase SHA-256 digest"
+            )
         decision_id, key = item["id"], item["key"]
         if not isinstance(decision_id, str) or not isinstance(key, str):
             return _decisions_invalid(workspace_id, "Decision id and key must be strings")
@@ -697,7 +800,11 @@ def _validate_product_workspace_decisions(
         "available": True,
         "summary": {"decision_count": len(decisions)},
         "decisions": sorted(decisions, key=lambda item: item["source_ref"]),
-        "source": {"provider": "product_workspace", "artifact_path": PRODUCT_WORKSPACE_DECISION_ARTIFACT, "read_only": True},
+        "source": {
+            "provider": "product_workspace",
+            "artifact_path": PRODUCT_WORKSPACE_DECISION_ARTIFACT,
+            "read_only": True,
+        },
     }
 
 
@@ -828,7 +935,9 @@ def _candidate_graph_to_spec_nodes(candidate_graph: dict[str, Any]) -> list[dict
             "title": _text(node.get("title"), node_id),
             "kind": _text(node.get("kind"), "candidate_spec"),
             "status": _text(node.get("status"), "candidate"),
-            "maturity": node.get("maturity") if isinstance(node.get("maturity"), (int, float)) else None,
+            "maturity": node.get("maturity")
+            if isinstance(node.get("maturity"), (int, float))
+            else None,
             "inputs": [f"runs/{idea_to_spec_workspace.CANDIDATE_SPEC_GRAPH_ARTIFACT}"],
             "outputs": [],
             "acceptance": [
@@ -849,9 +958,7 @@ def _candidate_graph_to_spec_nodes(candidate_graph: dict[str, Any]) -> list[dict
                 "claims": _records(node.get("claims")),
                 "gaps": _records(node.get("gaps")),
                 "ontology_refs": [
-                    item
-                    for item in node.get("ontology_refs", [])
-                    if isinstance(item, str) and item
+                    item for item in node.get("ontology_refs", []) if isinstance(item, str) and item
                 ]
                 if isinstance(node.get("ontology_refs"), list)
                 else [],
@@ -1071,13 +1178,20 @@ class FileSpecGraphProvider:
         if unavailable is not None:
             return unavailable
         assert self.spec_nodes_dir is not None
-        nodes, _ = specgraph.load_spec_nodes(self.spec_nodes_dir)
+        nodes, _ = specgraph.load_spec_nodes(self.spec_nodes_dir, include_source_digest=True)
         detail = specgraph.get_spec_node_detail(nodes, node_id)
         if detail is None:
             return HTTPStatus.NOT_FOUND, {"error": f"Spec node '{node_id}' not found"}
-        return HTTPStatus.OK, {"api_version": SPECSPACE_API_VERSION, "node_id": node_id, "data": detail}
+        payload = {"api_version": SPECSPACE_API_VERSION, "node_id": node_id, "data": detail}
+        node = next(raw for raw in nodes if raw.get("id") == node_id)
+        projection = _read_scenario_projection(self.spec_nodes_dir, node)
+        if projection is not None:
+            payload["scenario_projection"] = projection
+        return HTTPStatus.OK, payload
 
-    def read_spec_markdown(self, root_id: str, options: spec_compile.CompileOptions) -> tuple[HTTPStatus, dict[str, Any]]:
+    def read_spec_markdown(
+        self, root_id: str, options: spec_compile.CompileOptions
+    ) -> tuple[HTTPStatus, dict[str, Any]]:
         unavailable = self._spec_nodes_unavailable()
         if unavailable is not None:
             return unavailable
@@ -1105,17 +1219,23 @@ class FileSpecGraphProvider:
     ) -> tuple[int, dict[str, Any]]:
         return compile_spec_markdown_with_provider(self, handler, root_id, options, scope=scope)
 
-    def read_recent_runs(self, *, limit: int, since_iso: str | None) -> tuple[HTTPStatus, dict[str, Any]]:
+    def read_recent_runs(
+        self, *, limit: int, since_iso: str | None
+    ) -> tuple[HTTPStatus, dict[str, Any]]:
         unavailable = self._runs_unavailable()
         if unavailable is not None:
             return unavailable
         assert self.runs_dir is not None
         return HTTPStatus.OK, {
             "api_version": SPECSPACE_API_VERSION,
-            **specgraph_surfaces.collect_recent_runs(self.runs_dir, limit=limit, since_iso=since_iso),
+            **specgraph_surfaces.collect_recent_runs(
+                self.runs_dir, limit=limit, since_iso=since_iso
+            ),
         }
 
-    def read_spec_activity(self, *, limit_raw: str | None, since_raw: str | None) -> tuple[int, dict[str, Any]]:
+    def read_spec_activity(
+        self, *, limit_raw: str | None, since_raw: str | None
+    ) -> tuple[int, dict[str, Any]]:
         return specgraph_surfaces.read_spec_activity(
             spec_dir=self.spec_nodes_dir,
             runs_dir=self.runs_dir,
@@ -1123,7 +1243,9 @@ class FileSpecGraphProvider:
             since_raw=since_raw,
         )
 
-    def read_implementation_work_index(self, *, limit_raw: str | None) -> tuple[int, dict[str, Any]]:
+    def read_implementation_work_index(
+        self, *, limit_raw: str | None
+    ) -> tuple[int, dict[str, Any]]:
         return specgraph_surfaces.read_implementation_work_index(
             spec_dir=self.spec_nodes_dir,
             runs_dir=self.runs_dir,
@@ -1161,7 +1283,9 @@ class FileSpecGraphProvider:
             return None
         return data if isinstance(data, dict) else None
 
-    def _read_local_normalized_ir(self, package_index: dict[str, Any] | None) -> dict[str, Any] | None:
+    def _read_local_normalized_ir(
+        self, package_index: dict[str, Any] | None
+    ) -> dict[str, Any] | None:
         if not package_index:
             return None
         packages = package_index.get("packages")
@@ -1240,7 +1364,9 @@ class FileSpecGraphProvider:
                 "provider": "file",
                 "read_only": True,
                 "spec_nodes": str(self.spec_nodes_dir),
-                "specgraph_dir": str(self.specgraph_dir) if self.specgraph_dir is not None else None,
+                "specgraph_dir": str(self.specgraph_dir)
+                if self.specgraph_dir is not None
+                else None,
                 "curated_seed_source_ref": curated_seed_source_ref,
             },
             ontology_artifacts=self._read_practical_ontology_artifacts(),
@@ -1270,7 +1396,9 @@ class FileSpecGraphProvider:
                 "provider": "file",
                 "read_only": True,
                 "runs_dir": str(self.runs_dir) if self.runs_dir is not None else None,
-                "specgraph_dir": str(self.specgraph_dir) if self.specgraph_dir is not None else None,
+                "specgraph_dir": str(self.specgraph_dir)
+                if self.specgraph_dir is not None
+                else None,
             },
         )
 
@@ -1288,7 +1416,9 @@ class FileSpecGraphProvider:
                 "provider": "file",
                 "read_only": True,
                 "runs_dir": str(self.runs_dir) if self.runs_dir is not None else None,
-                "specgraph_dir": str(self.specgraph_dir) if self.specgraph_dir is not None else None,
+                "specgraph_dir": str(self.specgraph_dir)
+                if self.specgraph_dir is not None
+                else None,
             },
         )
 
@@ -1510,7 +1640,9 @@ class FileSpecGraphProvider:
                 "provider": "file",
                 "read_only": True,
                 "runs_dir": str(self.runs_dir) if self.runs_dir is not None else None,
-                "specgraph_dir": str(self.specgraph_dir) if self.specgraph_dir is not None else None,
+                "specgraph_dir": str(self.specgraph_dir)
+                if self.specgraph_dir is not None
+                else None,
             },
             artifacts=artifacts,
         )
@@ -1627,9 +1759,7 @@ class ProductWorkspaceFileProvider:
             "workspace_id": self.workspace_id,
             "surface": surface,
             "read_only": True,
-            "runs_dir": str(self.delegate.runs_dir)
-            if self.delegate.runs_dir is not None
-            else None,
+            "runs_dir": str(self.delegate.runs_dir) if self.delegate.runs_dir is not None else None,
             "specgraph_dir": str(self.delegate.specgraph_dir)
             if self.delegate.specgraph_dir is not None
             else None,
@@ -1683,9 +1813,7 @@ class ProductWorkspaceFileProvider:
             return True
         candidate_surfaces = [
             artifacts.get(idea_to_spec_workspace.ACTIVE_IDEA_TO_SPEC_CANDIDATE_ARTIFACT),
-            artifacts.get(
-                idea_to_spec_workspace.REPAIRED_ACTIVE_IDEA_TO_SPEC_CANDIDATE_ARTIFACT
-            ),
+            artifacts.get(idea_to_spec_workspace.REPAIRED_ACTIVE_IDEA_TO_SPEC_CANDIDATE_ARTIFACT),
         ]
         candidate_surfaces = [
             candidate for candidate in candidate_surfaces if isinstance(candidate, dict)
@@ -1702,9 +1830,7 @@ class ProductWorkspaceFileProvider:
 
     def _candidate_spec_nodes(self) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
         artifacts = self._workspace_artifacts()
-        candidate_graph = artifacts.get(
-            idea_to_spec_workspace.CANDIDATE_SPEC_GRAPH_ARTIFACT
-        )
+        candidate_graph = artifacts.get(idea_to_spec_workspace.CANDIDATE_SPEC_GRAPH_ARTIFACT)
         if candidate_graph is None:
             return [], [
                 {
@@ -1745,7 +1871,11 @@ class ProductWorkspaceFileProvider:
             artifact_root, manifest = manifest_entry
             status, payload = self.read_product_workspace_decisions()
             if status == HTTPStatus.OK and payload.get("available") is True:
-                declared = {entry.get("path") for entry in manifest.get("files", []) if isinstance(entry, dict)}
+                declared = {
+                    entry.get("path")
+                    for entry in manifest.get("files", [])
+                    if isinstance(entry, dict)
+                }
                 for item in payload["decisions"]:
                     source_ref = safe_manifest_path(item.get("source_ref"))
                     if source_ref in declared:
@@ -1790,7 +1920,10 @@ class ProductWorkspaceFileProvider:
                 "runs": runs.to_json(),
                 "candidate_spec_graph": {
                     "name": "candidate_spec_graph",
-                    "path": str(self.delegate.runs_dir / idea_to_spec_workspace.CANDIDATE_SPEC_GRAPH_ARTIFACT)
+                    "path": str(
+                        self.delegate.runs_dir
+                        / idea_to_spec_workspace.CANDIDATE_SPEC_GRAPH_ARTIFACT
+                    )
                     if self.delegate.runs_dir is not None
                     else None,
                     "status": "ok" if candidate_graph is not None else "not_built",
@@ -1827,9 +1960,22 @@ class ProductWorkspaceFileProvider:
             payload = json.loads(raw)
         except (OSError, OverflowError, UnicodeDecodeError, json.JSONDecodeError) as exc:
             return _decisions_invalid(self.workspace_id, str(exc))
-        expected_digest = next((item.get("sha256") for item in manifest.get("files", []) if isinstance(item, dict) and item.get("path") == PRODUCT_WORKSPACE_DECISION_ARTIFACT), None)
-        if not isinstance(expected_digest, str) or hashlib.sha256(raw).hexdigest() != expected_digest:
-            return _decisions_invalid(self.workspace_id, "manifest digest is missing or does not match")
+        expected_digest = next(
+            (
+                item.get("sha256")
+                for item in manifest.get("files", [])
+                if isinstance(item, dict)
+                and item.get("path") == PRODUCT_WORKSPACE_DECISION_ARTIFACT
+            ),
+            None,
+        )
+        if (
+            not isinstance(expected_digest, str)
+            or hashlib.sha256(raw).hexdigest() != expected_digest
+        ):
+            return _decisions_invalid(
+                self.workspace_id, "manifest digest is missing or does not match"
+            )
         if (
             isinstance(payload, dict)
             and isinstance(payload.get("workspace_id"), str)
@@ -2039,7 +2185,10 @@ class ProductWorkspaceFileProvider:
                 "path": safe_path,
                 "detail": str(exc),
             }
-        if decision_source_digest is not None and hashlib.sha256(content).hexdigest() != decision_source_digest:
+        if (
+            decision_source_digest is not None
+            and hashlib.sha256(content).hexdigest() != decision_source_digest
+        ):
             return _decisions_invalid(
                 self.workspace_id,
                 "Decision source bytes changed before the source preview was read",
@@ -2140,7 +2289,9 @@ class HttpSpecGraphProvider:
         if not isinstance(data, dict):
             return None, self._manifest_error("manifest JSON root is not an object")
         if data.get("artifact_kind") != "specgraph_static_artifact_manifest":
-            return None, self._manifest_error("manifest artifact_kind is not specgraph_static_artifact_manifest")
+            return None, self._manifest_error(
+                "manifest artifact_kind is not specgraph_static_artifact_manifest"
+            )
 
         with self.cache.lock:
             self.cache.manifest = data
@@ -2151,9 +2302,15 @@ class HttpSpecGraphProvider:
         files = manifest.get("files")
         if not isinstance(files, list):
             return []
-        return [entry for entry in files if isinstance(entry, dict) and safe_manifest_path(entry.get("path"))]
+        return [
+            entry
+            for entry in files
+            if isinstance(entry, dict) and safe_manifest_path(entry.get("path"))
+        ]
 
-    def _paths_for(self, manifest: dict[str, Any], *, prefix: str, suffix: str | None = None) -> list[str]:
+    def _paths_for(
+        self, manifest: dict[str, Any], *, prefix: str, suffix: str | None = None
+    ) -> list[str]:
         paths: list[str] = []
         for entry in self._manifest_files(manifest):
             path = safe_manifest_path(entry.get("path"))
@@ -2176,7 +2333,9 @@ class HttpSpecGraphProvider:
     ) -> bool:
         if safe_manifest_path(path) is None:
             return False
-        return path in (manifest_paths if manifest_paths is not None else self._manifest_path_set(manifest))
+        return path in (
+            manifest_paths if manifest_paths is not None else self._manifest_path_set(manifest)
+        )
 
     def _read_artifact_text(
         self,
@@ -2195,9 +2354,7 @@ class HttpSpecGraphProvider:
                 ttl_seconds=self.cache_ttl_seconds,
             )
             cached = (
-                self.cache.text_by_path.get(path)
-                if self.cache.text_by_path is not None
-                else None
+                self.cache.text_by_path.get(path) if self.cache.text_by_path is not None else None
             )
         if not refresh and cached is not None and now - cached[0] <= self.cache_ttl_seconds:
             return HTTPStatus.OK, cached[1], None
@@ -2205,7 +2362,11 @@ class HttpSpecGraphProvider:
         url = self._artifact_url(path)
         status, text, error = http_get_text(url)
         if error is not None:
-            return status, None, {"error": f"{path} could not be read.", "detail": error["detail"], "path": url}
+            return (
+                status,
+                None,
+                {"error": f"{path} could not be read.", "detail": error["detail"], "path": url},
+            )
         if text is None:
             return status, None, {"error": f"{path} could not be read.", "path": url}
         with self.cache.lock:
@@ -2225,7 +2386,11 @@ class HttpSpecGraphProvider:
             allow_truncated=True,
         )
         if error is not None:
-            return status, None, {"error": f"{path} could not be read.", "detail": error["detail"], "path": url}
+            return (
+                status,
+                None,
+                {"error": f"{path} could not be read.", "detail": error["detail"], "path": url},
+            )
         return status, text, None
 
     def _read_json_artifact(self, filename: str, *, build_hint: str) -> tuple[int, dict[str, Any]]:
@@ -2272,7 +2437,9 @@ class HttpSpecGraphProvider:
                 "status": "unavailable",
                 "sources": {
                     "artifact_manifest": error["source"],
-                    "spec_nodes": SourceHealth(name="spec_nodes", path=None, status="not_configured").to_json(),
+                    "spec_nodes": SourceHealth(
+                        name="spec_nodes", path=None, status="not_configured"
+                    ).to_json(),
                     "runs": SourceHealth(name="runs", path=None, status="not_configured").to_json(),
                 },
             }
@@ -2322,8 +2489,12 @@ class HttpSpecGraphProvider:
         run_paths = set(self._paths_for(manifest, prefix="runs/", suffix=".json"))
         capabilities.update(
             {
-                "spec_graph": bool(self._paths_for(manifest, prefix="specs/nodes/", suffix=".yaml")),
-                "spec_markdown_export": bool(self._paths_for(manifest, prefix="specs/nodes/", suffix=".yaml")),
+                "spec_graph": bool(
+                    self._paths_for(manifest, prefix="specs/nodes/", suffix=".yaml")
+                ),
+                "spec_markdown_export": bool(
+                    self._paths_for(manifest, prefix="specs/nodes/", suffix=".yaml")
+                ),
                 "spec_compile": False,
                 "graph_dashboard": "runs/graph_dashboard.json" in run_paths,
                 "spec_overlay": any(
@@ -2343,7 +2514,9 @@ class HttpSpecGraphProvider:
         )
         return capabilities
 
-    def _load_spec_node_path(self, path: str) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
+    def _load_spec_node_path(
+        self, path: str
+    ) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
         file_name = PurePosixPath(path).name
         status, text, error = self._read_artifact_text(path)
         if error is not None or status != HTTPStatus.OK or text is None:
@@ -2366,7 +2539,9 @@ class HttpSpecGraphProvider:
         raw["_file_name"] = file_name
         return raw, None
 
-    def _load_spec_nodes(self, manifest: dict[str, Any]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    def _load_spec_nodes(
+        self, manifest: dict[str, Any]
+    ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
         nodes: list[dict[str, Any]] = []
         load_errors: list[dict[str, Any]] = []
         paths = self._paths_for(manifest, prefix="specs/nodes/", suffix=".yaml")
@@ -2415,7 +2590,10 @@ class HttpSpecGraphProvider:
         if node_path is not None:
             raw, error = self._load_spec_node_path(node_path)
             if error is not None:
-                return HTTPStatus.SERVICE_UNAVAILABLE, {"error": error["message"], "file_name": error["file_name"]}
+                return HTTPStatus.SERVICE_UNAVAILABLE, {
+                    "error": error["message"],
+                    "file_name": error["file_name"],
+                }
             if raw is not None and raw.get("id") == node_id:
                 return HTTPStatus.OK, {
                     "api_version": SPECSPACE_API_VERSION,
@@ -2427,9 +2605,15 @@ class HttpSpecGraphProvider:
         detail = specgraph.get_spec_node_detail(nodes, node_id)
         if detail is None:
             return HTTPStatus.NOT_FOUND, {"error": f"Spec node '{node_id}' not found"}
-        return HTTPStatus.OK, {"api_version": SPECSPACE_API_VERSION, "node_id": node_id, "data": detail}
+        return HTTPStatus.OK, {
+            "api_version": SPECSPACE_API_VERSION,
+            "node_id": node_id,
+            "data": detail,
+        }
 
-    def read_spec_markdown(self, root_id: str, options: spec_compile.CompileOptions) -> tuple[int, dict[str, Any]]:
+    def read_spec_markdown(
+        self, root_id: str, options: spec_compile.CompileOptions
+    ) -> tuple[int, dict[str, Any]]:
         manifest, manifest_error = self._read_manifest()
         if manifest_error is not None:
             return HTTPStatus.SERVICE_UNAVAILABLE, manifest_error
@@ -2494,9 +2678,15 @@ class HttpSpecGraphProvider:
                     "child_model": meta.get("child_model"),
                 }
             )
-        return HTTPStatus.OK, {"api_version": SPECSPACE_API_VERSION, "events": events, "total": len(events)}
+        return HTTPStatus.OK, {
+            "api_version": SPECSPACE_API_VERSION,
+            "events": events,
+            "total": len(events),
+        }
 
-    def read_spec_activity(self, *, limit_raw: str | None, since_raw: str | None) -> tuple[int, dict[str, Any]]:
+    def read_spec_activity(
+        self, *, limit_raw: str | None, since_raw: str | None
+    ) -> tuple[int, dict[str, Any]]:
         status, payload = self._read_json_artifact(
             "spec_activity_feed.json",
             build_hint="`make spec-activity` in SpecGraph",
@@ -2524,10 +2714,15 @@ class HttpSpecGraphProvider:
                     ]
                 if limit is not None:
                     entries = entries[:limit]
-                payload = {**payload, "data": {**data, "entries": entries, "entry_count": len(entries)}}
+                payload = {
+                    **payload,
+                    "data": {**data, "entries": entries, "entry_count": len(entries)},
+                }
         return status, payload
 
-    def read_implementation_work_index(self, *, limit_raw: str | None) -> tuple[int, dict[str, Any]]:
+    def read_implementation_work_index(
+        self, *, limit_raw: str | None
+    ) -> tuple[int, dict[str, Any]]:
         status, payload = self._read_json_artifact(
             "implementation_work_index.json",
             build_hint="`make viewer-surfaces` in SpecGraph",
@@ -2545,7 +2740,10 @@ class HttpSpecGraphProvider:
                 if limit is not None:
                     limit = max(1, min(limit, 1000))
                     entries = entries[:limit]
-                    payload = {**payload, "data": {**data, "entries": entries, "entry_count": len(entries)}}
+                    payload = {
+                        **payload,
+                        "data": {**data, "entries": entries, "entry_count": len(entries)},
+                    }
         return status, payload
 
     def read_proposal_spec_trace_index(self) -> tuple[int, dict[str, Any]]:
@@ -2609,23 +2807,27 @@ class HttpSpecGraphProvider:
         for path in paths:
             status, text, error = self._read_artifact_text(path)
             if error is not None or status != HTTPStatus.OK or text is None:
-                errors.append({
-                    "file_name": PurePosixPath(path).name,
-                    "error": error["detail"] if error is not None else f"HTTP {int(status)}",
-                })
+                errors.append(
+                    {
+                        "file_name": PurePosixPath(path).name,
+                        "error": error["detail"] if error is not None else f"HTTP {int(status)}",
+                    }
+                )
                 continue
             file_name = PurePosixPath(path).name
-            entries.append({
-                "proposal_id": PurePosixPath(path).stem.split("_", 1)[0],
-                "title": proposals.extract_proposal_title(text, PurePosixPath(path).stem),
-                "status": proposals.extract_proposal_status(text) or "Unknown",
-                "content_excerpt": proposals.extract_proposal_excerpt(text),
-                "content_preview": proposals.extract_proposal_excerpt(text, max_length=1200),
-                "content_body": text,
-                "file_name": file_name,
-                "relative_path": path,
-                "path": self._artifact_url(path),
-            })
+            entries.append(
+                {
+                    "proposal_id": PurePosixPath(path).stem.split("_", 1)[0],
+                    "title": proposals.extract_proposal_title(text, PurePosixPath(path).stem),
+                    "status": proposals.extract_proposal_status(text) or "Unknown",
+                    "content_excerpt": proposals.extract_proposal_excerpt(text),
+                    "content_preview": proposals.extract_proposal_excerpt(text, max_length=1200),
+                    "content_body": text,
+                    "file_name": file_name,
+                    "relative_path": path,
+                    "path": self._artifact_url(path),
+                }
+            )
 
         return {
             "available": True,
@@ -2792,8 +2994,7 @@ class HttpSpecGraphProvider:
         return {
             filename: payload
             for filename in idea_to_spec_workspace.WORKSPACE_RUN_ARTIFACTS
-            if (payload := self._read_optional_runs_json_data(manifest, filename))
-            is not None
+            if (payload := self._read_optional_runs_json_data(manifest, filename)) is not None
         }
 
     def read_idea_to_spec_workspace(self) -> tuple[int, dict[str, Any]]:
@@ -2947,7 +3148,11 @@ class HttpSpecGraphProvider:
         if source_error is not None or data is None:
             return agent_surfaces.runtime_evidence_detail_unavailable(
                 "invalid_detail_artifact",
-                str((source_error or {}).get("detail") or (source_error or {}).get("reason") or "Invalid JSON."),
+                str(
+                    (source_error or {}).get("detail")
+                    or (source_error or {}).get("reason")
+                    or "Invalid JSON."
+                ),
             )
         return agent_surfaces.runtime_evidence_detail_from_data(data)
 
@@ -3021,10 +3226,14 @@ class HttpSpecGraphProvider:
             artifacts.append(
                 {
                     "path": path,
-                    "root": entry.get("root") if isinstance(entry.get("root"), str) else path.split("/", 1)[0],
+                    "root": entry.get("root")
+                    if isinstance(entry.get("root"), str)
+                    else path.split("/", 1)[0],
                     "label": artifact_label(path),
                     "group": group,
-                    "size_bytes": entry.get("size_bytes") if isinstance(entry.get("size_bytes"), int) else None,
+                    "size_bytes": entry.get("size_bytes")
+                    if isinstance(entry.get("size_bytes"), int)
+                    else None,
                     "sha256": entry.get("sha256") if isinstance(entry.get("sha256"), str) else None,
                     "url": self._artifact_url(path),
                     "referenced_by_package_index": path in materialized_ir_refs,
@@ -3070,7 +3279,8 @@ class HttpSpecGraphProvider:
         )
         manifest_size = (
             manifest_entry.get("size_bytes")
-            if isinstance(manifest_entry, dict) and isinstance(manifest_entry.get("size_bytes"), int)
+            if isinstance(manifest_entry, dict)
+            and isinstance(manifest_entry.get("size_bytes"), int)
             else None
         )
         if manifest_size is not None and manifest_size > ARTIFACT_CONTENT_MAX_BYTES:
@@ -3105,8 +3315,7 @@ class HttpSpecGraphProvider:
         status, payload = self._read_json_artifact(
             specgraph_surfaces.ONTOLOGY_SEMANTIC_REVIEW_SURFACE_FILENAME,
             build_hint=(
-                f"{specgraph_surfaces.ONTOLOGY_SEMANTIC_REVIEW_SURFACE_BUILD_HINT} "
-                "in SpecGraph"
+                f"{specgraph_surfaces.ONTOLOGY_SEMANTIC_REVIEW_SURFACE_BUILD_HINT} in SpecGraph"
             ),
         )
         if status != HTTPStatus.OK:
@@ -3117,8 +3326,7 @@ class HttpSpecGraphProvider:
         status, payload = self._read_json_artifact(
             specgraph_surfaces.ONTOLOGY_REVIEW_DASHBOARD_FILENAME,
             build_hint=(
-                f"{specgraph_surfaces.ONTOLOGY_SEMANTIC_REVIEW_SURFACE_BUILD_HINT} "
-                "in SpecGraph"
+                f"{specgraph_surfaces.ONTOLOGY_SEMANTIC_REVIEW_SURFACE_BUILD_HINT} in SpecGraph"
             ),
         )
         if status != HTTPStatus.OK:
@@ -3129,8 +3337,7 @@ class HttpSpecGraphProvider:
         status, payload = self._read_json_artifact(
             specgraph_surfaces.ONTOLOGY_OWNER_DECISION_REVIEW_FILENAME,
             build_hint=(
-                f"{specgraph_surfaces.ONTOLOGY_SEMANTIC_REVIEW_SURFACE_BUILD_HINT} "
-                "in SpecGraph"
+                f"{specgraph_surfaces.ONTOLOGY_SEMANTIC_REVIEW_SURFACE_BUILD_HINT} in SpecGraph"
             ),
         )
         if status != HTTPStatus.OK:
@@ -3140,10 +3347,7 @@ class HttpSpecGraphProvider:
     def read_spec_ontology_validation_report(self) -> tuple[int, dict[str, Any]]:
         status, payload = self._read_json_artifact(
             specgraph_surfaces.SPEC_ONTOLOGY_VALIDATION_FILENAME,
-            build_hint=(
-                f"{specgraph_surfaces.SPEC_ONTOLOGY_VALIDATION_BUILD_HINT} "
-                "in SpecGraph"
-            ),
+            build_hint=(f"{specgraph_surfaces.SPEC_ONTOLOGY_VALIDATION_BUILD_HINT} in SpecGraph"),
         )
         if status != HTTPStatus.OK:
             return status, payload
@@ -3207,10 +3411,7 @@ class ProductWorkspaceHttpProvider:
         if not self.delegate._has_artifact(manifest, path):
             return None
         expected_sha256 = self._manifest_sha256(manifest, path)
-        if (
-            expected_sha256 is None
-            or re.fullmatch(r"[0-9a-f]{64}", expected_sha256) is None
-        ):
+        if expected_sha256 is None or re.fullmatch(r"[0-9a-f]{64}", expected_sha256) is None:
             return None
         status, text, error = self.delegate._read_artifact_text(path)
         if error is not None or status != HTTPStatus.OK or text is None:
@@ -3236,20 +3437,14 @@ class ProductWorkspaceHttpProvider:
         filenames: tuple[str, ...],
         run_dir_ref: str | None = None,
     ) -> dict[str, Any]:
-        initialization_filename = (
-            idea_to_spec_workspace.PLATFORM_PRODUCT_WORKSPACE_INITIALIZATION_EXECUTION_REPORT_ARTIFACT
-        )
+        initialization_filename = idea_to_spec_workspace.PLATFORM_PRODUCT_WORKSPACE_INITIALIZATION_EXECUTION_REPORT_ARTIFACT
         selected = [
             filename
             for filename in filenames
             if filename != initialization_filename
             and self.delegate._has_artifact(
                 manifest,
-                (
-                    f"{run_dir_ref}/{filename}"
-                    if run_dir_ref is not None
-                    else f"runs/{filename}"
-                ),
+                (f"{run_dir_ref}/{filename}" if run_dir_ref is not None else f"runs/{filename}"),
             )
         ]
         if not selected:
@@ -3274,19 +3469,13 @@ class ProductWorkspaceHttpProvider:
         )
         with ThreadPoolExecutor(max_workers=max_workers) as executor:
             loaded = executor.map(load, selected)
-            return {
-                filename: payload
-                for filename, payload in loaded
-                if payload is not None
-            }
+            return {filename: payload for filename, payload in loaded if payload is not None}
 
     def _workspace_artifacts(
         self,
         manifest: dict[str, Any],
     ) -> tuple[dict[str, Any], dict[str, Any]]:
-        initialization_filename = (
-            idea_to_spec_workspace.PLATFORM_PRODUCT_WORKSPACE_INITIALIZATION_EXECUTION_REPORT_ARTIFACT
-        )
+        initialization_filename = idea_to_spec_workspace.PLATFORM_PRODUCT_WORKSPACE_INITIALIZATION_EXECUTION_REPORT_ARTIFACT
         initialization_path = f"runs/{initialization_filename}"
         initialization = self._read_runs_json_path(manifest, initialization_path)
         source_sha256 = self._manifest_sha256(manifest, initialization_path)
@@ -3304,9 +3493,7 @@ class ProductWorkspaceHttpProvider:
             if initialization is not None:
                 artifacts[initialization_filename] = initialization
             return artifacts, binding
-        run_dir_ref = _text(
-            _record(binding.get("routing")).get("platform_default_run_dir_ref")
-        )
+        run_dir_ref = _text(_record(binding.get("routing")).get("platform_default_run_dir_ref"))
         if run_dir_ref != f"runs/{self.workspace_id}":
             return artifacts, {
                 "available": True,
@@ -3342,9 +3529,7 @@ class ProductWorkspaceHttpProvider:
 
     def _artifact_paths(self, manifest: dict[str, Any]) -> set[str]:
         manifest_paths = self.delegate._manifest_path_set(manifest)
-        initialization_filename = (
-            idea_to_spec_workspace.PLATFORM_PRODUCT_WORKSPACE_INITIALIZATION_EXECUTION_REPORT_ARTIFACT
-        )
+        initialization_filename = idea_to_spec_workspace.PLATFORM_PRODUCT_WORKSPACE_INITIALIZATION_EXECUTION_REPORT_ARTIFACT
         initialization_path = f"runs/{initialization_filename}"
         initialization = self._read_runs_json_path(manifest, initialization_path)
         source_sha256 = self._manifest_sha256(manifest, initialization_path)
@@ -3354,9 +3539,7 @@ class ProductWorkspaceHttpProvider:
             source_ref=initialization_path,
             source_sha256=source_sha256 or "",
         )
-        run_dir_ref = _text(
-            _record(binding.get("routing")).get("platform_default_run_dir_ref")
-        )
+        run_dir_ref = _text(_record(binding.get("routing")).get("platform_default_run_dir_ref"))
         prefix = (
             run_dir_ref
             if binding.get("status") == "ready"
@@ -3365,11 +3548,7 @@ class ProductWorkspaceHttpProvider:
             else "runs"
         )
         paths = {
-            (
-                initialization_path
-                if filename == initialization_filename
-                else f"{prefix}/{filename}"
-            )
+            (initialization_path if filename == initialization_filename else f"{prefix}/{filename}")
             for filename in WORKSPACE_RAW_PREVIEW_RUN_ARTIFACTS
             if (
                 initialization_path
@@ -3493,9 +3672,16 @@ class ProductWorkspaceHttpProvider:
         expected_digest = self._manifest_sha256(manifest, PRODUCT_WORKSPACE_DECISION_ARTIFACT)
         status, text, error = self.delegate._read_artifact_text(PRODUCT_WORKSPACE_DECISION_ARTIFACT)
         if error is not None or status != HTTPStatus.OK or text is None:
-            return _decisions_invalid(self.workspace_id, "manifest-declared artifact could not be read")
-        if expected_digest is None or hashlib.sha256(text.encode("utf-8")).hexdigest() != expected_digest:
-            return _decisions_invalid(self.workspace_id, "manifest digest is missing or does not match")
+            return _decisions_invalid(
+                self.workspace_id, "manifest-declared artifact could not be read"
+            )
+        if (
+            expected_digest is None
+            or hashlib.sha256(text.encode("utf-8")).hexdigest() != expected_digest
+        ):
+            return _decisions_invalid(
+                self.workspace_id, "manifest digest is missing or does not match"
+            )
         try:
             payload = json.loads(text)
         except json.JSONDecodeError as exc:
@@ -3505,10 +3691,9 @@ class ProductWorkspaceHttpProvider:
             for item in result["decisions"]:
                 source_ref = item["source_ref"]
                 source_sha256 = item["source_sha256"]
-                if (
-                    self._manifest_sha256(manifest, source_ref) != source_sha256
-                    or not self.delegate._has_artifact(manifest, source_ref)
-                ):
+                if self._manifest_sha256(
+                    manifest, source_ref
+                ) != source_sha256 or not self.delegate._has_artifact(manifest, source_ref):
                     return _decisions_invalid(
                         self.workspace_id,
                         "a source_ref is undeclared or its digest differs from the manifest",
@@ -3662,7 +3847,9 @@ class ProductWorkspaceHttpProvider:
                     "root": "runs",
                     "label": artifact_label(path),
                     "group": "product_workspace",
-                    "size_bytes": entry.get("size_bytes") if isinstance(entry.get("size_bytes"), int) else None,
+                    "size_bytes": entry.get("size_bytes")
+                    if isinstance(entry.get("size_bytes"), int)
+                    else None,
                     "sha256": entry.get("sha256") if isinstance(entry.get("sha256"), str) else None,
                     "url": self.delegate._artifact_url(path),
                 }
@@ -3715,7 +3902,8 @@ class ProductWorkspaceHttpProvider:
         )
         manifest_size = (
             manifest_entry.get("size_bytes")
-            if isinstance(manifest_entry, dict) and isinstance(manifest_entry.get("size_bytes"), int)
+            if isinstance(manifest_entry, dict)
+            and isinstance(manifest_entry.get("size_bytes"), int)
             else None
         )
         if manifest_size is not None and manifest_size > ARTIFACT_CONTENT_MAX_BYTES:
@@ -3735,7 +3923,10 @@ class ProductWorkspaceHttpProvider:
                 "url": url,
                 "detail": error["detail"] if error is not None else f"HTTP {int(status)}",
             }
-        if decision_source_digest is not None and hashlib.sha256(text.encode("utf-8")).hexdigest() != decision_source_digest:
+        if (
+            decision_source_digest is not None
+            and hashlib.sha256(text.encode("utf-8")).hexdigest() != decision_source_digest
+        ):
             return _decisions_invalid(
                 self.workspace_id,
                 "Decision source bytes changed before the source preview was read",
@@ -3777,9 +3968,7 @@ def prune_expired_text_cache(cache: HttpArtifactCache, *, now: float, ttl_second
     if cache.text_by_path is None:
         return
     expired = [
-        path
-        for path, (loaded_at, _) in cache.text_by_path.items()
-        if now - loaded_at > ttl_seconds
+        path for path, (loaded_at, _) in cache.text_by_path.items() if now - loaded_at > ttl_seconds
     ]
     for path in expired:
         del cache.text_by_path[path]
@@ -3800,9 +3989,11 @@ def http_get_text(
         with urlopen(request, timeout=HTTP_ARTIFACT_TIMEOUT_SECONDS) as response:
             raw = response.read(max_bytes + 1)
             if len(raw) > max_bytes and not allow_truncated:
-                return HTTPStatus.REQUEST_ENTITY_TOO_LARGE, None, {
-                    "detail": f"artifact exceeds {max_bytes} bytes"
-                }
+                return (
+                    HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
+                    None,
+                    {"detail": f"artifact exceeds {max_bytes} bytes"},
+                )
             raw = raw[:max_bytes]
             charset = response.headers.get_content_charset() or "utf-8"
             return HTTPStatus(response.status), raw.decode(charset), None
@@ -3875,23 +4066,17 @@ def artifact_base_url_for_workspace(server: Any, workspace_id: str | None) -> st
             server,
             workspace_id=normalized_workspace_id,
         )
-        bound_url = _text(
-            _record(binding.get("routing")).get("product_artifact_base_url")
-        ).strip() or None
+        bound_url = (
+            _text(_record(binding.get("routing")).get("product_artifact_base_url")).strip() or None
+        )
         if binding.get("status") == "ready" and bound_url is not None:
-            root_artifact_base_url = getattr(server, "artifact_base_url", None)
-            has_root_static_base = (
-                isinstance(root_artifact_base_url, str)
-                and bool(root_artifact_base_url.strip())
-            )
+            root_artifact_base_url = _text(getattr(server, "artifact_base_url", None)).strip()
             binding_root_artifact_base_url = _text(
                 _record(binding.get("routing")).get("root_artifact_base_url")
             )
             root_static_base_matches_binding = (
-                has_root_static_base
-                and binding_root_artifact_base_url is not None
-                and root_artifact_base_url.strip()
-                == binding_root_artifact_base_url
+                bool(root_artifact_base_url)
+                and root_artifact_base_url == binding_root_artifact_base_url
             )
             if (
                 root_static_base_matches_binding
@@ -3904,7 +4089,11 @@ def artifact_base_url_for_workspace(server: Any, workspace_id: str | None) -> st
             return None
         return configured_product_urls.get(normalized_workspace_id)
     artifact_base_url = getattr(server, "artifact_base_url", None)
-    return artifact_base_url.strip() if isinstance(artifact_base_url, str) and artifact_base_url.strip() else None
+    return (
+        artifact_base_url.strip()
+        if isinstance(artifact_base_url, str) and artifact_base_url.strip()
+        else None
+    )
 
 
 def runs_dir_for_workspace(server: Any, workspace_id: str | None) -> Path | None:
@@ -3966,7 +4155,10 @@ def provider_from_server(server: Any, workspace_id: str | None = None) -> SpecSp
             cache = HttpArtifactCache()
             cache_by_url[artifact_base_url] = cache
         http_provider = HttpSpecGraphProvider(base_url=artifact_base_url.strip(), cache=cache)
-        if normalized_workspace_id is not None and normalized_workspace_id != BOOTSTRAP_WORKSPACE_ID:
+        if (
+            normalized_workspace_id is not None
+            and normalized_workspace_id != BOOTSTRAP_WORKSPACE_ID
+        ):
             return ProductWorkspaceHttpProvider(
                 delegate=http_provider,
                 workspace_id=normalized_workspace_id,
@@ -4110,7 +4302,11 @@ def workspace_catalog(server: Any) -> dict[str, Any]:
 
 def specpm_registry_url_from_server(server: Any) -> str | None:
     registry_url = getattr(server, "specpm_registry_url", None)
-    return registry_url.strip().rstrip("/") if isinstance(registry_url, str) and registry_url.strip() else None
+    return (
+        registry_url.strip().rstrip("/")
+        if isinstance(registry_url, str) and registry_url.strip()
+        else None
+    )
 
 
 def health_with_specpm_registry(server: Any, provider: SpecSpaceProvider) -> dict[str, Any]:
@@ -4134,44 +4330,66 @@ def _specpm_registry_endpoint_url(registry_url: str, endpoint: str) -> str:
     return f"{registry_url.rstrip('/')}/{endpoint.lstrip('/')}"
 
 
-def _read_specpm_registry_json(registry_url: str, endpoint: str) -> tuple[int, dict[str, Any] | None, dict[str, Any] | None]:
+def _read_specpm_registry_json(
+    registry_url: str, endpoint: str
+) -> tuple[int, dict[str, Any] | None, dict[str, Any] | None]:
     url = _specpm_registry_endpoint_url(registry_url, endpoint)
     status, text, error = http_get_text(url)
     if error is not None:
-        return status, None, {
-            "error": f"SpecPM registry endpoint {endpoint} could not be read.",
-            "reason": "registry_fetch_failed",
-            "path": url,
-            "detail": error["detail"],
-        }
+        return (
+            status,
+            None,
+            {
+                "error": f"SpecPM registry endpoint {endpoint} could not be read.",
+                "reason": "registry_fetch_failed",
+                "path": url,
+                "detail": error["detail"],
+            },
+        )
     if status != HTTPStatus.OK or text is None:
-        return status, None, {
-            "error": f"SpecPM registry endpoint {endpoint} returned HTTP {int(status)}.",
-            "reason": "registry_http_error",
-            "path": url,
-        }
+        return (
+            status,
+            None,
+            {
+                "error": f"SpecPM registry endpoint {endpoint} returned HTTP {int(status)}.",
+                "reason": "registry_http_error",
+                "path": url,
+            },
+        )
     try:
         payload = json.loads(text)
     except json.JSONDecodeError as exc:
-        return HTTPStatus.UNPROCESSABLE_ENTITY, None, {
-            "error": f"SpecPM registry endpoint {endpoint} is not valid JSON.",
-            "reason": "invalid_json",
-            "path": url,
-            "detail": str(exc),
-        }
+        return (
+            HTTPStatus.UNPROCESSABLE_ENTITY,
+            None,
+            {
+                "error": f"SpecPM registry endpoint {endpoint} is not valid JSON.",
+                "reason": "invalid_json",
+                "path": url,
+                "detail": str(exc),
+            },
+        )
     if not isinstance(payload, dict):
-        return HTTPStatus.UNPROCESSABLE_ENTITY, None, {
-            "error": f"SpecPM registry endpoint {endpoint} did not return a JSON object.",
-            "reason": "invalid_payload",
-            "path": url,
-        }
+        return (
+            HTTPStatus.UNPROCESSABLE_ENTITY,
+            None,
+            {
+                "error": f"SpecPM registry endpoint {endpoint} did not return a JSON object.",
+                "reason": "invalid_payload",
+                "path": url,
+            },
+        )
     if payload.get("apiVersion") != SPECPM_REGISTRY_API_VERSION:
-        return HTTPStatus.UNPROCESSABLE_ENTITY, None, {
-            "error": f"SpecPM registry endpoint {endpoint} has unsupported apiVersion.",
-            "reason": "unsupported_api_version",
-            "path": url,
-            "apiVersion": payload.get("apiVersion"),
-        }
+        return (
+            HTTPStatus.UNPROCESSABLE_ENTITY,
+            None,
+            {
+                "error": f"SpecPM registry endpoint {endpoint} has unsupported apiVersion.",
+                "reason": "unsupported_api_version",
+                "path": url,
+                "apiVersion": payload.get("apiVersion"),
+            },
+        )
     return HTTPStatus.OK, payload, None
 
 
@@ -4184,14 +4402,18 @@ def read_specpm_registry_summary(server: Any) -> tuple[int, dict[str, Any]]:
             "source": specpm_registry_source(None),
         }
 
-    status_code, status_payload, status_error = _read_specpm_registry_json(registry_url, "v0/status")
+    status_code, status_payload, status_error = _read_specpm_registry_json(
+        registry_url, "v0/status"
+    )
     if status_error is not None:
         return status_code, {
             "api_version": SPECSPACE_API_VERSION,
             "source": specpm_registry_source(registry_url),
             **status_error,
         }
-    package_status, packages_payload, packages_error = _read_specpm_registry_json(registry_url, "v0/packages")
+    package_status, packages_payload, packages_error = _read_specpm_registry_json(
+        registry_url, "v0/packages"
+    )
     if packages_error is not None:
         return package_status, {
             "api_version": SPECSPACE_API_VERSION,
@@ -4278,7 +4500,9 @@ def read_specpm_registry_package_version(
     )
 
 
-def versioned_capabilities(handler: CapabilityContext, provider: SpecSpaceProvider) -> dict[str, Any]:
+def versioned_capabilities(
+    handler: CapabilityContext, provider: SpecSpaceProvider
+) -> dict[str, Any]:
     capabilities = provider.capabilities(handler)
     diagnostics = capabilities_api.build_capability_diagnostics(
         handler,

@@ -1,4 +1,6 @@
 import { SpecGraphCanvas, SAMPLE_SPEC_GRAPH } from "@/widgets/spec-graph-canvas";
+import { SpecScenarios } from "@/widgets/spec-inspector";
+import type { SpecNodeScenarioProjection } from "@/shared/spec-graph-contract";
 import {
   OntologyExplorerFixture,
   OntologyMembershipFixture,
@@ -40,6 +42,38 @@ const utilityPanelComponentItems = [
   "Fullscreen overlay preview",
 ] as const;
 
+const scenarioFixtures: SpecNodeScenarioProjection[] = [
+  {
+    schema_version: "spec_node_scenarios/v1",
+    state: "present",
+    source: {
+      kind: "specgraph_native",
+      ref: "specification.bdd_scenarios",
+      sha256: "0".repeat(64),
+    },
+    native: [
+      {
+        id: "TRAY-01",
+        scenario: "Open the tray",
+        steps: ["Given an empty tray", "When I open the tray", "Then the tray is visible"],
+      },
+    ],
+  },
+  {
+    schema_version: "spec_node_scenarios/v1",
+    state: "present",
+    source: { kind: "linked_gherkin", ref: "tray_examples", sha256: "1".repeat(64) },
+    gherkin_preview:
+      "# language: ru\nФункционал: Маркировка лотков\n" +
+      "  @TRAY-02\n  Структура сценария: Подписать лоток\n" +
+      "    Когда я задаю цвет <цвет>\n" +
+      "    Тогда на лотке видна метка <цвет>\n\n" +
+      "    Примеры:\n" +
+      "      | цвет         | подпись |\n" +
+      "      | <b>синий</b> | назначение_синего_лотка_для_очень_длинной_синтетической_метки |\n",
+  },
+];
+
 const catalogSections = [
   {
     id: "spec-graph-layout",
@@ -54,6 +88,13 @@ const catalogSections = [
     status: "active",
     href: "#ontology-explorer",
     items: ["Compiler projection"],
+  },
+  {
+    id: "spec-scenarios",
+    title: "Spec scenarios",
+    status: "active",
+    href: "#spec-scenarios",
+    items: ["SpecGraph BDD", "Linked Gherkin"],
   },
   {
     id: "utility-panel-components",
@@ -129,6 +170,19 @@ export function UiCatalogPage() {
               <span className={styles.badge}>real compiler projection · read only</span>
             </div>
             <OntologyExplorerFixture />
+          </section>
+          <section className={styles.section} id="spec-scenarios">
+            <div className={styles.sectionHeader}>
+              <h2 className={styles.sectionTitle}>Spec scenarios</h2>
+            </div>
+            <Panel tone="default" padding="sm" className={styles.scenarioFixture}>
+              {scenarioFixtures.map((projection) => (
+                <SpecScenarios
+                  key={"source" in projection ? projection.source.ref : projection.state}
+                  projection={projection}
+                />
+              ))}
+            </Panel>
           </section>
           <section className={styles.section} id="ontology-membership">
             <div className={styles.sectionHeader}>

@@ -24,16 +24,11 @@ describe("fetchSpecNodeDetail", () => {
       fetcher,
     });
 
-    expect(fetcher).toHaveBeenCalledWith(
-      "/api/v1/spec-nodes/SG-SPEC-ROOT",
-      { signal: undefined },
-    );
+    expect(fetcher).toHaveBeenCalledWith("/api/v1/spec-nodes/SG-SPEC-ROOT", { signal: undefined });
     expect(result.kind).toBe("ok");
     if (result.kind !== "ok") return;
     const specification = result.data.data.specification as Record<string, unknown>;
-    expect(specification.objective).toBe(
-      "Define the root ontology.",
-    );
+    expect(specification.objective).toBe("Define the root ontology.");
   });
 
   it("returns http-error without throwing for missing nodes", async () => {
@@ -57,6 +52,14 @@ describe("fetchSpecNodeDetail", () => {
     expect(result.kind).toBe("parse-error");
   });
 
+  it("rejects valid detail for a node other than the one requested", async () => {
+    const fetcher = vi
+      .fn()
+      .mockResolvedValue(buildResponse({ node_id: "OTHER-SPEC", data: { id: "OTHER-SPEC" } }));
+    const result = await fetchSpecNodeDetail({ nodeId: "SELECTED-SPEC", fetcher });
+    expect(result.kind).toBe("invariant-violation");
+  });
+
   it("keeps path URL shape for custom overrides", async () => {
     const fetcher = vi.fn().mockResolvedValue(
       buildResponse({
@@ -71,10 +74,7 @@ describe("fetchSpecNodeDetail", () => {
       fetcher,
     });
 
-    expect(fetcher).toHaveBeenCalledWith(
-      "/proxy/spec-node/SG-SPEC-ROOT",
-      { signal: undefined },
-    );
+    expect(fetcher).toHaveBeenCalledWith("/proxy/spec-node/SG-SPEC-ROOT", { signal: undefined });
   });
 
   it("preserves query params for custom path-style overrides", async () => {
@@ -91,9 +91,8 @@ describe("fetchSpecNodeDetail", () => {
       fetcher,
     });
 
-    expect(fetcher).toHaveBeenCalledWith(
-      "/proxy/spec-node/SG-SPEC-ROOT?token=abc",
-      { signal: undefined },
-    );
+    expect(fetcher).toHaveBeenCalledWith("/proxy/spec-node/SG-SPEC-ROOT?token=abc", {
+      signal: undefined,
+    });
   });
 });

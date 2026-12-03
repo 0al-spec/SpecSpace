@@ -1,11 +1,12 @@
 import { z } from "zod";
+import type { SpecNodeScenarioProjection } from "./spec-node-scenarios";
 
 /**
  * Source: ContextBuilder `viewer/server.py` `/api/v1/spec-nodes/{id}`.
  *
  * The endpoint returns the raw YAML payload for one SpecGraph node in
- * `{ node_id, data }`. The raw payload is intentionally permissive because
- * individual specs evolve their own nested vocabulary over time.
+ * `{ node_id, data }` and may include a scenario projection. The raw payload
+ * stays permissive because specs evolve their own nested vocabulary.
  */
 
 export const specNodeDetailSchema = z
@@ -42,9 +43,10 @@ export const specNodeDetailResponseSchema = z
   .object({
     node_id: z.string(),
     data: specNodeDetailSchema,
+    scenario_projection: z.unknown().optional(),
   })
   .passthrough();
 
-export type SpecNodeDetailResponse = z.infer<
-  typeof specNodeDetailResponseSchema
->;
+export type SpecNodeDetailResponse = z.infer<typeof specNodeDetailResponseSchema> & {
+  scenario_projection?: SpecNodeScenarioProjection;
+};
