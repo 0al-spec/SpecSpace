@@ -21,7 +21,7 @@
 
 .origin {
   border: 1px solid var(--gs-rule-soft);
-  border-radius: 4px;
+  border-radius: var(--gs-radius-pill);
   padding: var(--gs-space-1) var(--gs-space-3);
 }
 
@@ -43,7 +43,7 @@
   min-width: 0;
   overflow: hidden;
   border: 1px solid var(--gs-rule-soft);
-  border-radius: 7px;
+  border-radius: var(--gs-radius-md);
   background: var(--gs-panel);
 }
 
@@ -154,7 +154,7 @@
 .sourceScroll {
   max-width: 100%;
   overflow: auto;
-  border-radius: 4px;
+  border-radius: var(--gs-radius-sm);
 }
 
 .table {
