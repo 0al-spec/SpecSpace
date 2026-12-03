@@ -9,6 +9,7 @@ export type SpecGraphCanvasSubtreeCollapseModel = {
   hiddenNodeIds: ReadonlySet<string>;
   visibleCollapsedNodeIds: ReadonlySet<string>;
   childCountsByNodeId: ReadonlyMap<string, number>;
+  descendantIdsByNodeId: ReadonlyMap<string, ReadonlySet<string>>;
   descendantCountsByNodeId: ReadonlyMap<string, number>;
   hiddenDescendantCountsByNodeId: ReadonlyMap<string, number>;
 };
@@ -160,6 +161,7 @@ export function buildSpecGraphCanvasSubtreeCollapseModel(
     hiddenNodeIds,
     visibleCollapsedNodeIds,
     childCountsByNodeId,
+    descendantIdsByNodeId: descendantsByNodeId,
     descendantCountsByNodeId,
     hiddenDescendantCountsByNodeId,
   };

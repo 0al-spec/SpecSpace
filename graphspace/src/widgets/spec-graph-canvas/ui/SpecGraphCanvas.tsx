@@ -101,6 +101,11 @@ import type {
   SpecGraphCanvasOverlaySummary,
 } from "../model/overlays";
 import { buildSpecGraphSelection, type SpecGraphSelection } from "../model/selection";
+import {
+  captureSpecGraphCanvasSubgraphDrag,
+  translateSpecGraphCanvasSubgraphDrag,
+  type SpecGraphCanvasSubgraphDrag,
+} from "../model/subgraph-drag";
 import { buildSpecGraphCanvasSubtreeCollapseModel } from "../model/subtree-collapse";
 import {
   toSpecGraphFlowElements,
@@ -608,6 +613,7 @@ function SpecGraphCanvasInner({
   });
   const [layoutOverrides, setLayoutOverrides] =
     useState<SpecGraphCanvasLayoutOverrides>({});
+  const subgraphDragRef = useRef<SpecGraphCanvasSubgraphDrag | null>(null);
   const [hoverCandidate, setHoverCandidate] = useState<HoverPreviewState | null>(null);
   const [hoverPreview, setHoverPreview] = useState<HoverPreviewState | null>(null);
   const hoverPreviewTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -617,6 +623,7 @@ function SpecGraphCanvasInner({
   const {
     fitBounds,
     getNode,
+    getNodes,
     setCenter,
     viewportInitialized,
   } = useReactFlow<SpecFlowNode>();
@@ -1150,10 +1157,10 @@ function SpecGraphCanvasInner({
     },
   });
 
-  const persistLayoutOverride = useCallback(
-    (nodeId: string, position: SpecGraphCanvasLayoutPosition) => {
+  const persistLayoutOverrides = useCallback(
+    (positions: SpecGraphCanvasLayoutOverrides) => {
       setLayoutOverrides((current) => {
-        const next = upsertSpecGraphCanvasLayoutOverride(current, nodeId, position);
+        const next = { ...current, ...positions };
         writeSpecGraphCanvasLayoutOverrides(
           getSpecGraphCanvasLayoutStorage(),
           layoutStorageKey,
@@ -1177,6 +1184,16 @@ function SpecGraphCanvasInner({
         } => change.type === "position" && Boolean(change.position),
       );
       if (positionChanges.length === 0) return;
+
+      const drag = subgraphDragRef.current;
+      if (drag) {
+        const rootChange = positionChanges.find((change) => change.id === drag.root.id);
+        if (rootChange) {
+          const positions = translateSpecGraphCanvasSubgraphDrag(drag, rootChange.position);
+          setLayoutOverrides((current) => ({ ...current, ...positions }));
+        }
+        return;
+      }
 
       if (forceLayoutRuntimeModel.active) {
         setForceLivePositions((current) => {
@@ -1242,6 +1259,7 @@ function SpecGraphCanvasInner({
   }, [cycleLayoutPreset]);
 
   useEffect(() => {
+    subgraphDragRef.current = null;
     setLayoutOverrides(
       readSpecGraphCanvasLayoutOverrides(
         getSpecGraphCanvasLayoutStorage(),
@@ -1630,12 +1648,28 @@ function SpecGraphCanvasInner({
           updateSelectedEdgeId(null);
           updateSelectedNodeId(node.id);
         }}
-        onNodeDragStart={() => {
+        onNodeContextMenu={(event) => {
+          if (event.ctrlKey) event.preventDefault();
+        }}
+        onNodeDragStart={(event, node) => {
           clearHoverPreview();
-          reheatForceLiveLayout();
+          subgraphDragRef.current = event.ctrlKey
+            ? captureSpecGraphCanvasSubgraphDrag(
+                node,
+                getNodes(),
+                subtreeCollapseModel.descendantIdsByNodeId.get(node.id),
+              )
+            : null;
+          if (!subgraphDragRef.current) reheatForceLiveLayout();
         }}
         onNodeDragStop={(_, node) => {
           clearHoverPreview();
+          const drag = subgraphDragRef.current;
+          subgraphDragRef.current = null;
+          if (drag?.root.id === node.id) {
+            persistLayoutOverrides(translateSpecGraphCanvasSubgraphDrag(drag, node.position));
+            return;
+          }
           if (forceLayoutRuntimeModel.active) {
             setForceLivePositions((current) => {
               const next = new Map(current ?? forceLayoutPositions ?? []);
@@ -1645,7 +1679,7 @@ function SpecGraphCanvasInner({
             reheatForceLiveLayout();
             return;
           }
-          persistLayoutOverride(node.id, node.position);
+          persistLayoutOverrides({ [node.id]: node.position });
         }}
         onEdgeClick={(_, edge) => {
           clearHoverPreview();
