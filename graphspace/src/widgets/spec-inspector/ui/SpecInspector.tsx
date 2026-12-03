@@ -1,16 +1,7 @@
-import {
-  useEffect,
-  useRef,
-  useState,
-  type HTMLAttributes,
-  type ReactNode,
-} from "react";
+import { useEffect, useRef, useState, type HTMLAttributes, type ReactNode } from "react";
 import type { SpecMarkdownContextSource } from "@/entities/agent-workbench";
 import { SpecNodeStatusBadge } from "@/entities/spec-node";
-import {
-  SpecIdText,
-  type SpecRefResolver,
-} from "@/shared/ui/spec-id-text";
+import { SpecIdText, type SpecRefResolver } from "@/shared/ui/spec-id-text";
 import {
   buildSpecInspectorModel,
   fetchSpecMarkdownCompile,
@@ -73,8 +64,7 @@ export function SpecInspector({
   const [copied, setCopied] = useState(false);
   const [markdownCopied, setMarkdownCopied] = useState(false);
   const [compiledCopied, setCompiledCopied] = useState(false);
-  const [markdownScope, setMarkdownScope] =
-    useState<SpecMarkdownExportScope>("subtree");
+  const [markdownScope, setMarkdownScope] = useState<SpecMarkdownExportScope>("subtree");
   const [markdownState, setMarkdownState] = useState<MarkdownExportState>({
     kind: "idle",
   });
@@ -87,8 +77,7 @@ export function SpecInspector({
     nodeId: selection.node.node_id,
     url: specNodeDetailUrl,
   });
-  const detail =
-    detailState.kind === "ok" ? detailState.data.data : null;
+  const detail = detailState.kind === "ok" ? detailState.data.data : null;
   const model = buildSpecInspectorModel(selection, detail);
   const { node } = model;
   const cls = [styles.panel, className].filter(Boolean).join(" ");
@@ -97,15 +86,13 @@ export function SpecInspector({
     (markdownState.rootId !== node.node_id || markdownState.scope !== markdownScope)
       ? { kind: "idle" }
       : markdownState;
-  const markdownExport =
-    activeMarkdownState.kind === "ok" ? activeMarkdownState.data : null;
+  const markdownExport = activeMarkdownState.kind === "ok" ? activeMarkdownState.data : null;
   const activeCompileState: MarkdownCompileState =
     compileState.kind !== "idle" &&
     (compileState.rootId !== node.node_id || compileState.scope !== markdownScope)
       ? { kind: "idle" }
       : compileState;
-  const compileData =
-    activeCompileState.kind === "ok" ? activeCompileState.data : null;
+  const compileData = activeCompileState.kind === "ok" ? activeCompileState.data : null;
 
   useEffect(() => {
     markdownAbortRef.current?.abort();
@@ -261,10 +248,7 @@ export function SpecInspector({
     });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
-    const filename = compileData.export.download_filename.replace(
-      /\.md$/i,
-      ".compiled.md",
-    );
+    const filename = compileData.export.download_filename.replace(/\.md$/i, ".compiled.md");
     link.href = url;
     link.download = filename;
     document.body.appendChild(link);
@@ -292,10 +276,7 @@ export function SpecInspector({
       title: node.title,
       scope: compileData.scope,
       source_kind: "hyperprompt_compile",
-      download_filename: compileData.export.download_filename.replace(
-        /\.md$/i,
-        ".compiled.md",
-      ),
+      download_filename: compileData.export.download_filename.replace(/\.md$/i, ".compiled.md"),
       node_count: compileData.export.manifest.node_count,
       markdown: compiledMarkdown,
       compile: {
@@ -349,11 +330,7 @@ export function SpecInspector({
         <h2 className={styles.title}>{node.title}</h2>
         {model.detail?.objective ? (
           <p className={styles.objective}>
-            {renderRichInlineText(
-              model.detail.objective,
-              resolveSpecRef,
-              onSelectNodeId,
-            )}
+            {renderRichInlineText(model.detail.objective, resolveSpecRef, onSelectNodeId)}
           </p>
         ) : null}
 
@@ -366,11 +343,7 @@ export function SpecInspector({
           <div className={`${styles.field} ${styles.wide}`}>
             <div className={styles.fieldHeader}>
               <dt>File</dt>
-              <button
-                type="button"
-                className={styles.copyButton}
-                onClick={copyFilePath}
-              >
+              <button type="button" className={styles.copyButton} onClick={copyFilePath}>
                 {copied ? "Copied" : "Copy Path"}
               </button>
             </div>
@@ -439,11 +412,7 @@ export function SpecInspector({
             <ul className={styles.diagnostics}>
               {node.diagnostics.map((diagnostic, index) => (
                 <li key={`${diagnostic.message}-${index}`}>
-                  {renderRichInlineText(
-                    diagnostic.message,
-                    resolveSpecRef,
-                    onSelectNodeId,
-                  )}
+                  {renderRichInlineText(diagnostic.message, resolveSpecRef, onSelectNodeId)}
                 </li>
               ))}
             </ul>
@@ -498,10 +467,7 @@ function MarkdownExportSection({
   const exportData = state.kind === "ok" ? state.data : null;
   const compileData = compileState.kind === "ok" ? compileState.data : null;
   const status = describeMarkdownExportState(state);
-  const compileStatus = describeMarkdownCompileState(
-    compileState,
-    compileCapability,
-  );
+  const compileStatus = describeMarkdownCompileState(compileState, compileCapability);
   const compileAvailable = Boolean(compileCapability?.available);
 
   return (
@@ -567,11 +533,7 @@ function MarkdownExportSection({
             className={styles.actionButton}
             onClick={onCompile}
             disabled={!compileAvailable || compileState.kind === "loading"}
-            title={
-              compileAvailable
-                ? "Compile with Hyperprompt"
-                : compileCapability?.detail
-            }
+            title={compileAvailable ? "Compile with Hyperprompt" : compileCapability?.detail}
           >
             {compileState.kind === "loading" ? "Compiling" : "Compile"}
           </button>
@@ -581,9 +543,7 @@ function MarkdownExportSection({
       <div className={styles.exportScope} aria-label="Markdown export scope">
         <button
           type="button"
-          className={`${styles.scopeButton} ${
-            scope === "node" ? styles.scopeButtonActive : ""
-          }`}
+          className={`${styles.scopeButton} ${scope === "node" ? styles.scopeButtonActive : ""}`}
           aria-pressed={scope === "node"}
           onClick={() => onScopeChange("node")}
         >
@@ -591,9 +551,7 @@ function MarkdownExportSection({
         </button>
         <button
           type="button"
-          className={`${styles.scopeButton} ${
-            scope === "subtree" ? styles.scopeButtonActive : ""
-          }`}
+          className={`${styles.scopeButton} ${scope === "subtree" ? styles.scopeButtonActive : ""}`}
           aria-pressed={scope === "subtree"}
           onClick={() => onScopeChange("subtree")}
         >
@@ -602,24 +560,18 @@ function MarkdownExportSection({
       </div>
 
       {status ? <div className={styles.exportStatus}>{status}</div> : null}
-      {compileStatus ? (
-        <div className={styles.exportStatus}>{compileStatus}</div>
-      ) : null}
+      {compileStatus ? <div className={styles.exportStatus}>{compileStatus}</div> : null}
 
       {exportData ? (
         <>
           <dl className={styles.exportStats} aria-label="Markdown export stats">
             <div className={styles.exportStat}>
               <dt className={styles.exportStatLabel}>Nodes</dt>
-              <dd className={styles.exportStatValue}>
-                {exportData.manifest.node_count}
-              </dd>
+              <dd className={styles.exportStatValue}>{exportData.manifest.node_count}</dd>
             </div>
             <div className={styles.exportStat}>
               <dt className={styles.exportStatLabel}>Depth</dt>
-              <dd className={styles.exportStatValue}>
-                {exportData.manifest.max_depth_reached}
-              </dd>
+              <dd className={styles.exportStatValue}>{exportData.manifest.max_depth_reached}</dd>
             </div>
             <div className={styles.exportStat}>
               <dt className={styles.exportStatLabel}>Cycles</dt>
@@ -634,9 +586,7 @@ function MarkdownExportSection({
               </dd>
             </div>
           </dl>
-          <pre className={`${styles.pre} ${styles.markdownPreview}`}>
-            {exportData.markdown}
-          </pre>
+          <pre className={`${styles.pre} ${styles.markdownPreview}`}>{exportData.markdown}</pre>
         </>
       ) : null}
 
@@ -645,9 +595,7 @@ function MarkdownExportSection({
           <div className={styles.compileHeader}>
             <div>
               <span className={styles.compileKicker}>Hyperprompt compile</span>
-              <div className={styles.compileTitle}>
-                Exit code {compileData.compile.exit_code}
-              </div>
+              <div className={styles.compileTitle}>Exit code {compileData.compile.exit_code}</div>
             </div>
             <div className={styles.exportActions}>
               <button
@@ -670,9 +618,7 @@ function MarkdownExportSection({
                 type="button"
                 className={styles.actionButton}
                 onClick={onAddCompiledToAgentContext}
-                disabled={
-                  !compileData.compile.compiled_markdown || !canAddToAgentContext
-                }
+                disabled={!compileData.compile.compiled_markdown || !canAddToAgentContext}
                 title={
                   canAddToAgentContext
                     ? "Add compiled Markdown to Agent context"
@@ -685,9 +631,7 @@ function MarkdownExportSection({
                 type="button"
                 className={styles.actionButton}
                 onClick={onStartCompiledConversation}
-                disabled={
-                  !compileData.compile.compiled_markdown || !canStartConversation
-                }
+                disabled={!compileData.compile.compiled_markdown || !canStartConversation}
                 title={
                   canStartConversation
                     ? "Add compiled Markdown and open Agent conversation"
@@ -700,16 +644,10 @@ function MarkdownExportSection({
           </div>
           <dl className={styles.compilePaths} aria-label="Compile artifacts">
             {compileData.compile.compiled_md ? (
-              <KeyValue
-                label="Compiled file"
-                value={compileData.compile.compiled_md}
-              />
+              <KeyValue label="Compiled file" value={compileData.compile.compiled_md} />
             ) : null}
             {compileData.compile.manifest_json ? (
-              <KeyValue
-                label="Manifest"
-                value={compileData.compile.manifest_json}
-              />
+              <KeyValue label="Manifest" value={compileData.compile.manifest_json} />
             ) : null}
             {compileData.compile.root_hc ? (
               <KeyValue label="Root HC" value={compileData.compile.root_hc} />
@@ -799,8 +737,7 @@ function describeHttpErrorBody(body: unknown): string {
   const detail = typeof record.detail === "string" ? record.detail : null;
   const error = typeof record.error === "string" ? record.error : null;
   const compileError = typeof compile?.error === "string" ? compile.error : null;
-  const exitCode =
-    typeof compile?.exit_code === "number" ? `exit code ${compile.exit_code}` : null;
+  const exitCode = typeof compile?.exit_code === "number" ? `exit code ${compile.exit_code}` : null;
   const stderr = typeof compile?.stderr === "string" ? compile.stderr.trim() : "";
   const status = typeof record.status === "string" ? record.status : null;
   const message = detail ?? error ?? compileError ?? exitCode ?? stderr ?? status;
@@ -837,15 +774,7 @@ function describeDetailState(state: UseSpecNodeDetailState): string | null {
   return null;
 }
 
-function Field({
-  label,
-  value,
-  wide = false,
-}: {
-  label: string;
-  value: string;
-  wide?: boolean;
-}) {
+function Field({ label, value, wide = false }: { label: string; value: string; wide?: boolean }) {
   return (
     <div className={wide ? `${styles.field} ${styles.wide}` : styles.field}>
       <dt>{label}</dt>
@@ -865,9 +794,7 @@ function RichSpecDetail({
 }) {
   const hasScope = Boolean(detail.scope);
   const hasFlow =
-    detail.inputs.length > 0 ||
-    detail.outputs.length > 0 ||
-    detail.allowedPaths.length > 0;
+    detail.inputs.length > 0 || detail.outputs.length > 0 || detail.allowedPaths.length > 0;
   const hasLifecycle = Boolean(detail.createdAt || detail.updatedAt);
   const hasRuntime = hasLifecycle || detail.runtime.length > 0;
 
@@ -887,19 +814,13 @@ function RichSpecDetail({
           <ol className={styles.contentList}>
             {detail.acceptance.map((item, index) => (
               <li key={`${item.text}-${index}`} className={styles.contentItem}>
-                <span
-                  className={
-                    item.hasEvidence ? styles.evidenceBadge : styles.gapBadge
-                  }
-                >
+                <span className={item.hasEvidence ? styles.evidenceBadge : styles.gapBadge}>
                   {item.hasEvidence ? "evidence" : "gap"}
                 </span>
                 <span className={styles.contentText}>
                   {renderRichInlineText(item.text, resolveSpecRef, onSpecIdClick)}
                 </span>
-                {item.malformed ? (
-                  <span className={styles.formatBadge}>format</span>
-                ) : null}
+                {item.malformed ? <span className={styles.formatBadge}>format</span> : null}
               </li>
             ))}
           </ol>
@@ -915,11 +836,7 @@ function RichSpecDetail({
                 <div className={styles.evidenceCriterion}>{item.criterion}</div>
                 {item.evidence ? (
                   <p className={styles.evidenceText}>
-                    {renderRichInlineText(
-                      item.evidence,
-                      resolveSpecRef,
-                      onSpecIdClick,
-                    )}
+                    {renderRichInlineText(item.evidence, resolveSpecRef, onSpecIdClick)}
                   </p>
                 ) : null}
               </article>
@@ -935,13 +852,7 @@ function RichSpecDetail({
             {detail.terminology.map((entry) => (
               <div key={entry.term} className={styles.termItem}>
                 <dt>{entry.term}</dt>
-                <dd>
-                  {renderRichInlineText(
-                    entry.definition,
-                    resolveSpecRef,
-                    onSpecIdClick,
-                  )}
-                </dd>
+                <dd>{renderRichInlineText(entry.definition, resolveSpecRef, onSpecIdClick)}</dd>
               </div>
             ))}
           </dl>
@@ -1097,19 +1008,11 @@ function DecisionSection({
           >
             {item.id ? <span className={styles.idBadge}>{item.id}</span> : null}
             <span className={styles.contentText}>
-              {renderRichInlineText(
-                item.statement,
-                resolveSpecRef,
-                onSpecIdClick,
-              )}
+              {renderRichInlineText(item.statement, resolveSpecRef, onSpecIdClick)}
             </span>
             {item.rationale ? (
               <p className={styles.rationale}>
-                {renderRichInlineText(
-                  item.rationale,
-                  resolveSpecRef,
-                  onSpecIdClick,
-                )}
+                {renderRichInlineText(item.rationale, resolveSpecRef, onSpecIdClick)}
               </p>
             ) : null}
           </li>
@@ -1179,8 +1082,7 @@ function KeyValue({
 
 const inlineTokenPattern =
   /(`[^`]+`|\b[A-Za-z0-9_]+(?:-[A-Za-z0-9_]+)+\b|\b[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+\b)/g;
-const specReferenceTokenPattern =
-  /^(?:[A-Za-z0-9_]+-)*SPEC-[A-Za-z0-9_]+(?:-[A-Za-z0-9_]+)*$/i;
+const specReferenceTokenPattern = /^(?:[A-Za-z0-9_]+-)*SPEC-[A-Za-z0-9_]+(?:-[A-Za-z0-9_]+)*$/i;
 
 function isSpecReferenceToken(token: string): boolean {
   return specReferenceTokenPattern.test(token);
@@ -1199,8 +1101,7 @@ function renderRichInlineText(
     const index = match.index ?? 0;
     if (index > lastIndex) parts.push(text.slice(lastIndex, index));
 
-    const label =
-      token.startsWith("`") && token.endsWith("`") ? token.slice(1, -1) : token;
+    const label = token.startsWith("`") && token.endsWith("`") ? token.slice(1, -1) : token;
     if (resolveSpecRef?.(label)) {
       parts.push(
         <SpecIdText
@@ -1218,10 +1119,7 @@ function renderRichInlineText(
     if (token.includes("-") && !token.startsWith("`")) {
       parts.push(
         isSpecReferenceToken(label) ? (
-          <span
-            key={`${token}-${index}`}
-            className={styles.inlineCode}
-          >
+          <span key={`${token}-${index}`} className={styles.inlineCode}>
             {label}
           </span>
         ) : (
@@ -1233,10 +1131,7 @@ function renderRichInlineText(
     }
 
     parts.push(
-      <span
-        key={`${token}-${index}`}
-        className={styles.inlineCode}
-      >
+      <span key={`${token}-${index}`} className={styles.inlineCode}>
         {label}
       </span>,
     );
