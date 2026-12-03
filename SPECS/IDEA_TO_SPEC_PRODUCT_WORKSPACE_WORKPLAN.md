@@ -40,6 +40,17 @@ for the browser experience. It complements, but does not replace:
 - cross-repo roadmap documents for sequencing across SpecGraph, SpecSpace, and
   Platform.
 
+## Authored scenarios in the spec-node inspector
+
+Status: proposed.
+
+Add a read-only **Scenarios** section to the existing inspector. Display
+validated native SpecGraph entries as ordered steps and source-pinned linked
+Gherkin as an authored text preview. The optional node-detail projection has
+its own error state and preserves the workspace and node binding. SpecGraph
+owns native scenario semantics under RFC 0223. SpecSpace owns API delivery
+and rendering. See the [proposal and pilot checks](../docs/SPEC_NODE_SCENARIOS_PRD.md).
+
 ## Current Focus
 
 End-to-end UI-started product idea flow:
