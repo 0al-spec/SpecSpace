@@ -1,7 +1,7 @@
 {
   "artifact_kind": "specspace_stack_badges",
   "schema_version": 1,
-  "source_revision": "2f6fb13511d073ab791bca02dd58517611699768",
+  "source_revision": "619633060379690f8db0395f10853a9dceb632c7",
   "sources": [
     "Dockerfile",
     "graphspace/package-lock.json"
