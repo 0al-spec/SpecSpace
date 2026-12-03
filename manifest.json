@@ -1,8 +1,8 @@
 {
   "artifact_kind": "specspace_static_quality_metrics",
   "schema_version": 1,
-  "source_revision": "2f6fb13511d073ab791bca02dd58517611699768",
-  "workflow_run_id": "42662910165",
+  "source_revision": "619633060379690f8db0395f10853a9dceb632c7",
+  "workflow_run_id": "47134851066",
   "profile_digest": "c8a0e542e277c67bbbb4a56b1507a94a777dafec06a728e0f04225d87ca3c1e9",
   "report_sha256": "d63a0ba63b387f04ef2fbcc68d3c1eb0c3c084013bebff53202d6a40ebf1805e",
   "findings": {
