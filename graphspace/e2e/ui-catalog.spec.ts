@@ -1,33 +1,43 @@
 import { expect, test } from "@playwright/test";
 
-test("scenario catalog previews native steps and literal Gherkin at a narrow width", async ({
+test("scenario catalog shows native steps and Gherkin example tables at a narrow width", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 860 });
   await page.goto("/dev/ui-catalog#spec-scenarios");
   const catalog = page.locator("#spec-scenarios");
-  await expect(catalog.getByRole("heading", { name: "TRAY-01 Open the tray" })).toBeVisible();
+  await expect(catalog.getByRole("heading", { name: "Open the tray" })).toBeVisible();
+  await expect(catalog.getByText("TRAY-01", { exact: true })).toBeVisible();
   await expect(
     catalog.getByRole("listitem").filter({ hasText: "When I open the tray" }).last(),
   ).toBeVisible();
 
-  const disclosure = catalog.getByText("Linked Gherkin", { exact: true });
-  const preview = catalog.getByRole("region", { name: "Gherkin preview" });
-  await expect(preview).toContainText("# language: ru");
-  await expect(preview).toContainText("| <b>синий</b>");
-  await expect(preview.locator("b")).toHaveCount(0);
-  expect(await preview.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
+  const scenario = catalog.locator("summary").filter({ hasText: "Подписать лоток" });
+  await expect(scenario).toContainText("@TRAY-02");
+  const exampleRegion = catalog.getByRole("region", { name: "Примеры" });
+  const examples = exampleRegion.getByRole("table", { name: "Примеры" });
+  await expect(examples.getByRole("columnheader", { name: "цвет" })).toBeVisible();
+  await expect(examples.getByRole("cell", { name: "<b>синий</b>" })).toBeVisible();
+  await expect(examples.locator("b")).toHaveCount(0);
+  expect(await exampleRegion.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(
+    true,
+  );
   const { content, window } = await page.evaluate(() => ({
     content: document.documentElement.scrollWidth,
     window: innerWidth,
   }));
   expect(content).toBeLessThanOrEqual(window);
 
-  await disclosure.focus();
-  await page.keyboard.press("Enter");
-  await expect(preview).toBeHidden();
-  await page.keyboard.press("Enter");
-  await expect(preview).toBeVisible();
+  await scenario.press("Enter");
+  await expect(examples).toBeHidden();
+  await scenario.press("Enter");
+  await expect(examples).toBeVisible();
+
+  const source = catalog.getByRole("region", { name: "Gherkin source" });
+  await expect(source).toBeHidden();
+  await catalog.locator("summary").filter({ hasText: "Gherkin source" }).press("Enter");
+  await expect(source).toContainText("# language: ru");
+  await expect(source).toContainText("| <b>синий</b>");
 });
 
 for (const width of [390, 1600]) {
