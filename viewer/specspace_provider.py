@@ -519,9 +519,7 @@ def compile_spec_markdown_with_provider(
     if limit_error is not None:
         return build_hyperprompt_compile_unavailable_response(handler, provider)
     work_dir = Path(getattr(server, "hyperprompt_work_dir"))
-    binary_path = str(
-        getattr(server, "hyperprompt_resolved_binary") or getattr(server, "hyperprompt_binary")
-    )
+    binary_path = str(server.hyperprompt_resolved_binary or server.hyperprompt_binary)
     default_binary = str(getattr(server, "hyperprompt_binary"))
     repo_root = Path(getattr(server, "repo_root"))
     compile_status, compile_payload = specspace_hyperprompt.compile_spec_markdown_export(
@@ -4072,17 +4070,13 @@ def artifact_base_url_for_workspace(server: Any, workspace_id: str | None) -> st
             _text(_record(binding.get("routing")).get("product_artifact_base_url")).strip() or None
         )
         if binding.get("status") == "ready" and bound_url is not None:
-            root_artifact_base_url = getattr(server, "artifact_base_url", None)
-            has_root_static_base = isinstance(root_artifact_base_url, str) and bool(
-                root_artifact_base_url.strip()
-            )
+            root_artifact_base_url = _text(getattr(server, "artifact_base_url", None)).strip()
             binding_root_artifact_base_url = _text(
                 _record(binding.get("routing")).get("root_artifact_base_url")
             )
             root_static_base_matches_binding = (
-                has_root_static_base
-                and binding_root_artifact_base_url is not None
-                and root_artifact_base_url.strip() == binding_root_artifact_base_url
+                bool(root_artifact_base_url)
+                and root_artifact_base_url == binding_root_artifact_base_url
             )
             if (
                 root_static_base_matches_binding

@@ -778,7 +778,11 @@ function describeDetailState(state: UseSpecNodeDetailState): string | null {
   return null;
 }
 
-function Field({ label, value, wide = false }: { label: string; value: string; wide?: boolean }) {
+function Field({
+  label,
+  value,
+  wide = false,
+}: Readonly<{ label: string; value: string; wide?: boolean }>) {
   return (
     <div className={wide ? `${styles.field} ${styles.wide}` : styles.field}>
       <dt>{label}</dt>
@@ -1090,10 +1094,14 @@ function KeyValue({
 
 const inlineTokenPattern =
   /(`[^`]+`|\b[A-Za-z0-9_]+(?:-[A-Za-z0-9_]+)+\b|\b[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+\b)/g;
-const specReferenceTokenPattern = /^(?:[A-Za-z0-9_]+-)*SPEC-[A-Za-z0-9_]+(?:-[A-Za-z0-9_]+)*$/i;
-
 function isSpecReferenceToken(token: string): boolean {
-  return specReferenceTokenPattern.test(token);
+  const segments = token.split("-");
+  const marker = segments.findIndex((segment) => segment.toLowerCase() === "spec");
+  return (
+    marker >= 0 &&
+    marker < segments.length - 1 &&
+    segments.every((segment) => /^\w+$/.test(segment))
+  );
 }
 
 function renderRichInlineText(
