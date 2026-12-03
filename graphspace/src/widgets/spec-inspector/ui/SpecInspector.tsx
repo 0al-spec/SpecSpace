@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type HTMLAttributes, type ReactNode } from "react";
 import type { SpecMarkdownContextSource } from "@/entities/agent-workbench";
 import { SpecNodeStatusBadge } from "@/entities/spec-node";
+import type { SpecNodeScenarioProjection } from "@/shared/spec-graph-contract";
 import { SpecIdText, type SpecRefResolver } from "@/shared/ui/spec-id-text";
 import {
   buildSpecInspectorModel,
@@ -18,6 +19,7 @@ import {
   type UseSpecNodeDetailState,
 } from "../model";
 import styles from "./SpecInspector.module.css";
+import { SpecScenarios } from "./SpecScenarios";
 
 type MarkdownExportState =
   | { kind: "idle" }
@@ -78,6 +80,8 @@ export function SpecInspector({
     url: specNodeDetailUrl,
   });
   const detail = detailState.kind === "ok" ? detailState.data.data : null;
+  const scenarioProjection =
+    detailState.kind === "ok" ? detailState.data.scenario_projection : undefined;
   const model = buildSpecInspectorModel(selection, detail);
   const { node } = model;
   const cls = [styles.panel, className].filter(Boolean).join(" ");
@@ -401,6 +405,7 @@ export function SpecInspector({
         {model.detail ? (
           <RichSpecDetail
             detail={model.detail}
+            scenarioProjection={scenarioProjection}
             resolveSpecRef={resolveSpecRef}
             onSpecIdClick={onSelectNodeId}
           />
@@ -751,7 +756,6 @@ function DetailLoadStatus({ state }: { state: UseSpecNodeDetailState }) {
 
 function describeDetailState(state: UseSpecNodeDetailState): string | null {
   switch (state.kind) {
-    case "idle":
     case "loading":
       return "Loading detailed spec content...";
     case "ok":
@@ -785,10 +789,12 @@ function Field({ label, value, wide = false }: { label: string; value: string; w
 
 function RichSpecDetail({
   detail,
+  scenarioProjection,
   resolveSpecRef,
   onSpecIdClick,
 }: {
   detail: SpecInspectorDetailModel;
+  scenarioProjection?: SpecNodeScenarioProjection;
   resolveSpecRef?: SpecRefResolver;
   onSpecIdClick?: (nodeId: string) => void;
 }) {
@@ -826,6 +832,8 @@ function RichSpecDetail({
           </ol>
         </section>
       ) : null}
+
+      <SpecScenarios projection={scenarioProjection} />
 
       {detail.evidence.length > 0 ? (
         <section className={styles.section}>

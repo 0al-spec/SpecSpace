@@ -30,10 +30,7 @@ export {
   type ImplementationWorkIndex,
 } from "./schemas/implementation-work-index";
 
-export {
-  MAX_SUPPORTED_VERSION,
-  type KnownArtifactKind,
-} from "./schemas/envelope";
+export { MAX_SUPPORTED_VERSION, type KnownArtifactKind } from "./schemas/envelope";
 
 export type {
   ProposalTraceEntry,
@@ -61,7 +58,5 @@ export type {
   SpecMarkdownManifest,
 } from "./schemas/spec-markdown-export";
 
-export type {
-  SpecNodeDetail,
-  SpecNodeDetailResponse,
-} from "./schemas/spec-node-detail";
+export type { SpecNodeDetail, SpecNodeDetailResponse } from "./schemas/spec-node-detail";
+export type { SpecNodeScenarioProjection } from "./schemas/spec-node-scenarios";

@@ -4,13 +4,12 @@ import {
   type SpecNodeDetail,
   type SpecNodeDetailResponse,
 } from "../schemas/spec-node-detail";
+import { parseScenarioProjection } from "../schemas/spec-node-scenarios";
 import type { ParseResult } from "./parse";
 
 const parseIssues = (error: z.ZodError): z.ZodIssue[] => error.issues;
 
-export const parseSpecNodeDetail = (
-  raw: unknown,
-): ParseResult<SpecNodeDetailResponse> => {
+export const parseSpecNodeDetail = (raw: unknown): ParseResult<SpecNodeDetailResponse> => {
   const result = specNodeDetailResponseSchema.safeParse(raw);
   if (!result.success) {
     return { kind: "parse-error", issues: parseIssues(result.error), raw };
@@ -24,7 +23,15 @@ export const parseSpecNodeDetail = (
     };
   }
 
-  return { kind: "ok", data: result.data };
+  const { scenario_projection: rawProjection, ...detail } = result.data;
+  const scenarioProjection = parseScenarioProjection(rawProjection);
+  return {
+    kind: "ok",
+    data:
+      scenarioProjection === undefined
+        ? detail
+        : { ...detail, scenario_projection: scenarioProjection },
+  };
 };
 
 export type { SpecNodeDetail, SpecNodeDetailResponse };

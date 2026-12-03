@@ -18,12 +18,12 @@ The camera pilot uses a portable BoundarySpec. Its photo and video scenarios are
 
 ## Ownership and source selection
 
-| Owner | Responsibility |
-| --- | --- |
-| SpecGraph | Owns native scenario semantics, validation and identity. A SpecGraph producer calls the existing explicit-profile loader on source bytes and publishes a versioned read projection and representative fixtures. SpecSpace consumes the results without translating the raw YAML into a second scenario contract. |
-| BoundarySpec workspace producer | Owns publication of an explicitly selected documentation preview for a selected node. The producer binds the node and its explicitly selected documentation reference to the same workspace snapshot. The BoundarySpec and linked Markdown stay the authoring sources. |
-| SpecSpace | Owns node-detail delivery, transport validation, request scoping and the inspector UI. The provider reuses the selected workspace's published projection. The UI renders authored text and producer findings. |
-| Product repository | Owns scenario wording, explicit IDs, criteria, execution bindings and any test evidence. |
+| Owner                           | Responsibility                                                                                                                                                                                                                                                                                                   |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| SpecGraph                       | Owns native scenario semantics, validation and identity. A SpecGraph producer calls the existing explicit-profile loader on source bytes and publishes a versioned read projection and representative fixtures. SpecSpace consumes the results without translating the raw YAML into a second scenario contract. |
+| BoundarySpec workspace producer | Owns publication of an explicitly selected documentation preview for a selected node. The producer binds the node and its explicitly selected documentation reference to the same workspace snapshot. The BoundarySpec and linked Markdown stay the authoring sources.                                           |
+| SpecSpace                       | Owns node-detail delivery, transport validation, request scoping and the inspector UI. The provider reuses the selected workspace's published projection. The UI renders authored text and producer findings.                                                                                                    |
+| Product repository              | Owns scenario wording, explicit IDs, criteria, execution bindings and any test evidence.                                                                                                                                                                                                                         |
 
 For a native node, the projection preserves the author's ID, optional title, scenario order and exact step strings in authored order, including repetitions. SpecGraph's identity and reference rules stay in RFC 0223 and the adopted loader contract. For rendering, SpecSpace scopes the local ID to the selected workspace and node. A title edit or list reorder keeps the same scenario identity. A missing title falls back to the authored ID.
 
@@ -35,13 +35,13 @@ The publisher explicitly chooses the source for each supported node kind. Native
 
 Add optional `scenario_projection` alongside `node_id` and `data` in the existing v1 detail response. The graph summary and raw `data` retain their existing shape. The new block carries `schema_version: "spec_node_scenarios/v1"` and one state.
 
-| State | Additional fields | Meaning |
-| --- | --- | --- |
-| `absent` | — | A supported producer checked the node and found no authored scenario source. |
-| `empty` | `source` | The native source explicitly declares an empty list. |
-| `present` | `source` and either `native` or `gherkin_preview` | Exactly one displayable representation with content. |
-| `unavailable` | `finding.code` | A configured input could not be read, no longer matches the selected snapshot, or exceeds the payload limit. |
-| `invalid` | `finding.code` | The selected source has an invalid native container, duplicate ID, or invalid documentation selection. |
+| State         | Additional fields                                 | Meaning                                                                                                      |
+| ------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `absent`      | —                                                 | A supported producer checked the node and found no authored scenario source.                                 |
+| `empty`       | `source`                                          | The native source explicitly declares an empty list.                                                         |
+| `present`     | `source` and either `native` or `gherkin_preview` | Exactly one displayable representation with content.                                                         |
+| `unavailable` | `finding.code`                                    | A configured input could not be read, no longer matches the selected snapshot, or exceeds the payload limit. |
+| `invalid`     | `finding.code`                                    | The selected source has an invalid native container, duplicate ID, or invalid documentation selection.       |
 
 A `native` value is an ordered nonempty array of `{ id, scenario?, steps }` entries. `steps` is an ordered nonempty string array. A `gherkin_preview` value is the nonempty block body as a string. The transport parser checks that the representation matches the source kind. A finding contains a safe, documented code and carries no source text. Invalid native entries invalidate the scenario block. Consumers render no partial list or inferred count.
 
@@ -90,15 +90,15 @@ Show **No scenarios declared** for explicit empty input and a short reason for a
 2. **Build the SpecSpace consumer.** Validate the optional block independently of raw node data. Exercise realistic cases in `/dev/ui-catalog`, then use the detail endpoint and existing inspector entry point.
 3. **Open the camera node in the pilot workspace.** Compare the on-screen authored block against the same pinned document. Verify photo `CAMERA-01` precedes video `CAMERA-02`, both show the complete ordered steps, and later outline examples and Russian keywords survive. Capture desktop and narrow-pane screenshots of the inspector.
 
-| Verification | Observable outcome |
-| --- | --- |
-| Native identity and ordering | The same ID survives a renamed title and scenario reorder. The rendered order follows the producer and repeated steps appear in their original positions. An optional missing title displays the ID. |
-| Old, empty and unsupported payloads | Old node-detail fixtures render as before. An explicit empty native list has its own message. An unknown version or malformed optional block leaves the remaining inspector usable and reports scenario unavailability. |
-| Invalid source | Duplicate IDs, invalid native fields, an out-of-scope reference, multiple Gherkin fences and oversized content produce the expected finding without showing partial scenarios. |
-| Camera pilot fidelity | Both tagged cases and the remaining block match the pinned source. The browser makes the existing node-detail request and no direct request for the linked document. |
-| Workspace and snapshot isolation | Two workspaces can use the same node ID. Change node or workspace while a response is pending, and verify that the inspector only shows matching current detail. A stale source binding cannot display a former preview under the current node. |
-| Accessibility and text handling | Keyboard navigation reaches any disclosure. Screen readers expose the section and native step list. Long lines and example tables work in a narrow pane. Text resembling markup displays literally. |
-| Evidence boundary | Acceptance counts, evidence, lifecycle and readiness indicators are identical before and after scenario projection. |
+| Verification                        | Observable outcome                                                                                                                                                                                                                              |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Native identity and ordering        | The same ID survives a renamed title and scenario reorder. The rendered order follows the producer and repeated steps appear in their original positions. An optional missing title displays the ID.                                            |
+| Old, empty and unsupported payloads | Old node-detail fixtures render as before. An explicit empty native list has its own message. An unknown version or malformed optional block leaves the remaining inspector usable and reports scenario unavailability.                         |
+| Invalid source                      | Duplicate IDs, invalid native fields, an out-of-scope reference, multiple Gherkin fences and oversized content produce the expected finding without showing partial scenarios.                                                                  |
+| Camera pilot fidelity               | Both tagged cases and the remaining block match the pinned source. The browser makes the existing node-detail request and no direct request for the linked document.                                                                            |
+| Workspace and snapshot isolation    | Two workspaces can use the same node ID. Change node or workspace while a response is pending, and verify that the inspector only shows matching current detail. A stale source binding cannot display a former preview under the current node. |
+| Accessibility and text handling     | Keyboard navigation reaches any disclosure. Screen readers expose the section and native step list. Long lines and example tables work in a narrow pane. Text resembling markup displays literally.                                             |
+| Evidence boundary                   | Acceptance counts, evidence, lifecycle and readiness indicators are identical before and after scenario projection.                                                                                                                             |
 
 These checks verify what a reviewer can read. Execution of the camera scenarios and future Gherkin exchange remain separate.
 

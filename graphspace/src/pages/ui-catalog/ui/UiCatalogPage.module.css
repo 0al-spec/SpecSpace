@@ -124,6 +124,10 @@
   min-width: 0;
 }
 
+.scenarioFixture {
+  min-width: 0;
+}
+
 .sectionHeader {
   display: flex;
   align-items: end;

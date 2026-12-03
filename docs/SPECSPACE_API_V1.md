@@ -186,6 +186,33 @@ Returns raw node detail:
 
 Unknown node ids return `404`.
 
+Providers may include `scenario_projection` beside `data`. Version
+`spec_node_scenarios/v1` defines `absent`, `empty`, `present`,
+`unavailable`, and `invalid`. A `present` projection contains exactly
+one of an ordered `native` array of `{id, scenario?, steps}` or a
+`gherkin_preview` string. Native steps preserve authored text and order.
+The linked preview preserves the full Gherkin body in its original dialect.
+`present` and explicit native `empty` include `source.kind`, a display-safe
+`source.ref`, and the source file's `source.sha256`. An immutable
+`source.revision` is optional. Failed projections carry `finding.code`.
+The rest of node detail remains available. Authored scenarios do not change
+acceptance counts, lifecycle, or evidence.
+
+For the file provider, a publisher can place `<node-file-stem>.scenarios.json`
+next to the node YAML in the configured workspace snapshot. The object contains
+`node_id`, `node_sha256` (SHA-256 of the exact YAML bytes) and
+`scenario_projection` (at most 64 KiB of UTF-8 JSON). Publish the projection
+and node together under the node's access policy. The upstream publisher is
+responsible for validating native scenarios and for selecting and pinning any
+linked Gherkin document. The file provider verifies the selected node's ID and
+digest and, for native projections, the source digest. Linked documents must
+be republished with the workspace snapshot when their contents change. SpecSpace
+reads the sidecar in the selected spec directory and performs no source fetch.
+Other providers can omit the optional field.
+
+Finding codes are `size_limit`, `source_unavailable`, `source_mismatch`,
+`invalid_source`, `invalid_selection`, and `invalid_projection`.
+
 ### `GET /api/v1/spec-markdown`
 
 Exports a readonly SpecGraph selection as Markdown. This endpoint is

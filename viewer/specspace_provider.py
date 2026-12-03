@@ -39,6 +39,8 @@ from viewer import (
 from viewer.specpm import _build_specpm_lifecycle
 
 SPECSPACE_API_VERSION = "v1"
+SCENARIO_PROJECTION_VERSION = "spec_node_scenarios/v1"
+SCENARIO_PROJECTION_MAX_BYTES = 64 * 1024
 HTTP_ARTIFACT_TIMEOUT_SECONDS = 10
 HTTP_ARTIFACT_CACHE_TTL_SECONDS = 30
 HTTP_ARTIFACT_MAX_BYTES = 10_000_000
@@ -95,6 +97,54 @@ def _read_regular_file(path: Path, *, max_bytes: int) -> bytes:
         return content
     finally:
         os.close(descriptor)
+
+
+def _scenario_finding(state: str, code: str) -> dict[str, Any]:
+    return {
+        "schema_version": SCENARIO_PROJECTION_VERSION,
+        "state": state,
+        "finding": {"code": code},
+    }
+
+
+def _read_scenario_projection(spec_dir: Path, node: dict[str, Any]) -> dict[str, Any] | None:
+    node_path = spec_dir / node["_file_name"]
+    sidecar = node_path.with_suffix(".scenarios.json")
+    try:
+        if not stat.S_ISREG(sidecar.lstat().st_mode) or node_path.is_symlink():
+            return _scenario_finding("invalid", "invalid_selection")
+        raw = _read_regular_file(sidecar, max_bytes=SCENARIO_PROJECTION_MAX_BYTES + 1024)
+    except FileNotFoundError:
+        return None
+    except OverflowError:
+        return _scenario_finding("unavailable", "size_limit")
+    except OSError:
+        return _scenario_finding("unavailable", "source_unavailable")
+
+    try:
+        record = json.loads(raw.decode("utf-8"))
+        projection = record.get("scenario_projection") if isinstance(record, dict) else None
+        if not isinstance(projection, dict):
+            return _scenario_finding("invalid", "invalid_projection")
+        size = len(
+            json.dumps(
+                projection, ensure_ascii=False, separators=(",", ":"), allow_nan=False
+            ).encode("utf-8")
+        )
+    except (ValueError, RecursionError):
+        return _scenario_finding("invalid", "invalid_projection")
+    if size > SCENARIO_PROJECTION_MAX_BYTES:
+        return _scenario_finding("unavailable", "size_limit")
+    if record.get("node_id") != node["id"] or record.get("node_sha256") != node["_source_sha256"]:
+        return _scenario_finding("unavailable", "source_mismatch")
+    source = projection.get("source")
+    if (
+        isinstance(source, dict)
+        and source.get("kind") == "specgraph_native"
+        and source.get("sha256") != node["_source_sha256"]
+    ):
+        return _scenario_finding("unavailable", "source_mismatch")
+    return projection
 
 
 def normalize_product_workspace_id(value: Any) -> str | None:
@@ -1130,15 +1180,16 @@ class FileSpecGraphProvider:
         if unavailable is not None:
             return unavailable
         assert self.spec_nodes_dir is not None
-        nodes, _ = specgraph.load_spec_nodes(self.spec_nodes_dir)
+        nodes, _ = specgraph.load_spec_nodes(self.spec_nodes_dir, include_source_digest=True)
         detail = specgraph.get_spec_node_detail(nodes, node_id)
         if detail is None:
             return HTTPStatus.NOT_FOUND, {"error": f"Spec node '{node_id}' not found"}
-        return HTTPStatus.OK, {
-            "api_version": SPECSPACE_API_VERSION,
-            "node_id": node_id,
-            "data": detail,
-        }
+        payload = {"api_version": SPECSPACE_API_VERSION, "node_id": node_id, "data": detail}
+        node = next(raw for raw in nodes if raw.get("id") == node_id)
+        projection = _read_scenario_projection(self.spec_nodes_dir, node)
+        if projection is not None:
+            payload["scenario_projection"] = projection
+        return HTTPStatus.OK, payload
 
     def read_spec_markdown(
         self, root_id: str, options: spec_compile.CompileOptions
