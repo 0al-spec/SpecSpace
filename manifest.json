@@ -1,10 +1,10 @@
 {
   "artifact_kind": "specspace_static_quality_metrics",
   "schema_version": 1,
-  "source_revision": "3c30b1b6fe5201075dcd2db6024989a65c466e02",
-  "workflow_run_id": "47191818121",
+  "source_revision": "e5bfad95228285b82b70391753f23d7fced3a334",
+  "workflow_run_id": "47799931680",
   "profile_digest": "c8a0e542e277c67bbbb4a56b1507a94a777dafec06a728e0f04225d87ca3c1e9",
-  "report_sha256": "071a2736b3d4f7b2298668cb727ac586e8289b66cacb490a04293d157d3ae2b1",
+  "report_sha256": "f636435efc387e5f5809da159347783694524c755d8bff90f495b0d4763623a2",
   "findings": {
     "ruff": 282,
     "basedpyright": 389,
