@@ -57,8 +57,9 @@ The default SpecGraph canvas layout is **Refinement Ladder Layout**.
 Future layout experiments should be introduced as explicit alternate modes
 instead of silently replacing this default.
 
-Users can drag nodes to create local layout overrides. These overrides are
-stored in browser `localStorage` under a key derived from `spec_dir`, graph
+Drag a node to move it. Hold `Control` when starting a drag to move the node
+and its visible `refines` descendants together. Layout overrides are stored
+in browser `localStorage` under a key derived from `spec_dir`, graph
 revision metadata when present, and the sorted node/edge identity set. They are
 SpecSpace UI state only: they must not be written back into SpecGraph specs,
 runs, or readonly deployment mounts. The canvas reset action removes the local
@@ -250,13 +251,13 @@ reach into a slice's internals.
 
 ## Where to put code
 
-| Question | Goes to |
-|---|---|
-| App-wide initialisation, providers, global styles | `app` |
-| A whole screen / route | `pages` |
-| A large self-contained UI block | `widgets` |
-| A user action with business value (verb) | `features` |
+| Question                                           | Goes to    |
+| -------------------------------------------------- | ---------- |
+| App-wide initialisation, providers, global styles  | `app`      |
+| A whole screen / route                             | `pages`    |
+| A large self-contained UI block                    | `widgets`  |
+| A user action with business value (verb)           | `features` |
 | A business entity (noun: node, run, recent-change) | `entities` |
-| UI kit, HTTP client, generic lib, config | `shared` |
+| UI kit, HTTP client, generic lib, config           | `shared`   |
 
 When in doubt: keep it in `pages/` until something else needs it.

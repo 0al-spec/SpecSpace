@@ -9,13 +9,12 @@ export type SpecGraphCanvasSubtreeCollapseModel = {
   hiddenNodeIds: ReadonlySet<string>;
   visibleCollapsedNodeIds: ReadonlySet<string>;
   childCountsByNodeId: ReadonlyMap<string, number>;
+  descendantIdsByNodeId: ReadonlyMap<string, ReadonlySet<string>>;
   descendantCountsByNodeId: ReadonlyMap<string, number>;
   hiddenDescendantCountsByNodeId: ReadonlyMap<string, number>;
 };
 
-function buildRefinesChildrenByParent(
-  response: SpecGraphResponse,
-): Map<string, string[]> {
+function buildRefinesChildrenByParent(response: SpecGraphResponse): Map<string, string[]> {
   const nodeIds = new Set(response.graph.nodes.map((node) => node.node_id));
   const childrenByParent = new Map<string, string[]>();
 
@@ -29,7 +28,10 @@ function buildRefinesChildrenByParent(
   }
 
   for (const [parentId, children] of childrenByParent.entries()) {
-    childrenByParent.set(parentId, [...new Set(children)].sort((a, b) => a.localeCompare(b)));
+    childrenByParent.set(
+      parentId,
+      [...new Set(children)].sort((a, b) => a.localeCompare(b)),
+    );
   }
 
   return childrenByParent;
@@ -95,10 +97,7 @@ export function buildSpecGraphCanvasSubtreeCollapseModel(
   const childrenByParent = buildRefinesChildrenByParent(response);
   const descendantsByNodeId = buildDescendantsByNodeId(childrenByParent);
   const childCountsByNodeId = new Map(
-    [...childrenByParent.entries()].map(([nodeId, children]) => [
-      nodeId,
-      children.length,
-    ]),
+    [...childrenByParent.entries()].map(([nodeId, children]) => [nodeId, children.length]),
   );
   const descendantCountsByNodeId = new Map(
     [...childrenByParent.keys()].map((nodeId) => [
@@ -115,21 +114,16 @@ export function buildSpecGraphCanvasSubtreeCollapseModel(
     for (const descendantId of descendants) hiddenNodeIds.add(descendantId);
   }
 
-  const visibleNodes = response.graph.nodes.filter(
-    (node) => !hiddenNodeIds.has(node.node_id),
-  );
+  const visibleNodes = response.graph.nodes.filter((node) => !hiddenNodeIds.has(node.node_id));
   const visibleNodeIds = new Set(visibleNodes.map((node) => node.node_id));
   const visibleEdges = response.graph.edges.filter(
     (edge) => visibleNodeIds.has(edge.source_id) && visibleNodeIds.has(edge.target_id),
   );
-  const visibleRoots = response.graph.roots.filter((nodeId) =>
-    visibleNodeIds.has(nodeId),
-  );
+  const visibleRoots = response.graph.roots.filter((nodeId) => visibleNodeIds.has(nodeId));
   const visibleCollapsedNodeIds = new Set(
     [...collapsedNodeIds].filter(
       (nodeId) =>
-        visibleNodeIds.has(nodeId) &&
-        (hiddenDescendantCountsByNodeId.get(nodeId) ?? 0) > 0,
+        visibleNodeIds.has(nodeId) && (hiddenDescendantCountsByNodeId.get(nodeId) ?? 0) > 0,
     ),
   );
   const graphSummary = summarizeVisibleGraph(
@@ -160,6 +154,7 @@ export function buildSpecGraphCanvasSubtreeCollapseModel(
     hiddenNodeIds,
     visibleCollapsedNodeIds,
     childCountsByNodeId,
+    descendantIdsByNodeId: descendantsByNodeId,
     descendantCountsByNodeId,
     hiddenDescendantCountsByNodeId,
   };
