@@ -72,7 +72,9 @@ for (const width of [390, 1600]) {
 test("Control-drag moves and persists the visible refinement subgraph", async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto("/dev/ui-catalog#spec-graph-layout");
-  const canvas = page.locator("#spec-graph-layout").getByRole("region", { name: "SpecGraph canvas" });
+  const canvas = page
+    .locator("#spec-graph-layout")
+    .getByRole("region", { name: "SpecGraph canvas" });
   const node = (id: string) => canvas.locator(`.react-flow__node[data-id="SG-SPEC-SAMPLE-${id}"]`);
   const root = node("ROOT");
   const child = node("RUNTIME");

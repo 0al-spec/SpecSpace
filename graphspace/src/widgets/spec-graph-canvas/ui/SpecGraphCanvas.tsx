@@ -1,11 +1,4 @@
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type CSSProperties,
-} from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import {
   Background,
   BaseEdge,
@@ -30,10 +23,7 @@ import type { SpecEdge } from "@/entities/spec-edge";
 import type { SpecNode } from "@/entities/spec-node";
 import { SpecNodeCard } from "@/entities/spec-node";
 import type { SpecPMLifecycleBadge } from "@/entities/specpm-lifecycle";
-import {
-  getSpecGraphEdgeEndpointBounds,
-  getSpecGraphNodeFocusPoint,
-} from "../model/focus-point";
+import { getSpecGraphEdgeEndpointBounds, getSpecGraphNodeFocusPoint } from "../model/focus-point";
 import {
   countSpecGraphCanvasGapFilters,
   filterSpecGraphCanvasNodes,
@@ -241,9 +231,7 @@ function SpecFlowNodeView({ data, selected }: NodeProps<SpecFlowNode>) {
   const subtreeChildCount = data.subtreeChildCount ?? 0;
   const subtreeDescendantCount = data.subtreeDescendantCount ?? subtreeChildCount;
   const subtreeHiddenDescendantCount = data.subtreeHiddenDescendantCount ?? 0;
-  const hasOverlay = Boolean(
-    overlay && (overlay.proposalCount > 0 || overlay.metricCount > 0),
-  );
+  const hasOverlay = Boolean(overlay && (overlay.proposalCount > 0 || overlay.metricCount > 0));
   const showSubtreeCollapse = subtreeChildCount > 0;
   const subtreeToggleLabel = data.subtreeCollapsed
     ? `Expand ${subtreeHiddenDescendantCount} hidden descendants`
@@ -261,10 +249,7 @@ function SpecFlowNodeView({ data, selected }: NodeProps<SpecFlowNode>) {
         className={shellClassName}
         style={FORCE_GLYPH_STYLE}
         onMouseEnter={(event) =>
-          data.onHoverPreviewIntent?.(
-            data.spec,
-            hoverPreviewAnchorFromElement(event.currentTarget),
-          )
+          data.onHoverPreviewIntent?.(data.spec, hoverPreviewAnchorFromElement(event.currentTarget))
         }
         onMouseLeave={data.onHoverPreviewClear}
         onMouseDown={data.onHoverPreviewClear}
@@ -279,9 +264,7 @@ function SpecFlowNodeView({ data, selected }: NodeProps<SpecFlowNode>) {
           className={[
             styles.forceNodeGlyph,
             selected ? styles.forceNodeGlyphSelected : "",
-            data.edgeEndpointHighlighted === true
-              ? styles.forceNodeGlyphHighlighted
-              : "",
+            data.edgeEndpointHighlighted === true ? styles.forceNodeGlyphHighlighted : "",
           ]
             .filter(Boolean)
             .join(" ")}
@@ -310,10 +293,7 @@ function SpecFlowNodeView({ data, selected }: NodeProps<SpecFlowNode>) {
     <div
       className={shellClassName}
       onMouseEnter={(event) =>
-        data.onHoverPreviewIntent?.(
-          data.spec,
-          hoverPreviewAnchorFromElement(event.currentTarget),
-        )
+        data.onHoverPreviewIntent?.(data.spec, hoverPreviewAnchorFromElement(event.currentTarget))
       }
       onMouseLeave={data.onHoverPreviewClear}
       onMouseDown={data.onHoverPreviewClear}
@@ -347,9 +327,7 @@ function SpecFlowNodeView({ data, selected }: NodeProps<SpecFlowNode>) {
         >
           <span aria-hidden="true">{data.subtreeCollapsed ? "+" : "-"}</span>
           <span>
-            {data.subtreeCollapsed
-              ? subtreeHiddenDescendantCount
-              : subtreeDescendantCount}
+            {data.subtreeCollapsed ? subtreeHiddenDescendantCount : subtreeDescendantCount}
           </span>
         </button>
       ) : null}
@@ -405,15 +383,13 @@ function SpecFlowEdgeView({
     data?.forceStraight === true
       ? getStraightPath(edgePathOptions)
       : data?.route === "orthogonal"
-      ? getSmoothStepPath(edgePathOptions)
-      : getBezierPath({
-          ...edgePathOptions,
-          curvature: edgeCurve(data?.specEdge.edge_kind),
-        });
+        ? getSmoothStepPath(edgePathOptions)
+        : getBezierPath({
+            ...edgePathOptions,
+            curvature: edgeCurve(data?.specEdge.edge_kind),
+          });
   const overlay = data?.overlay;
-  const hasOverlay = Boolean(
-    overlay && (overlay.proposalCount > 0 || overlay.metricCount > 0),
-  );
+  const hasOverlay = Boolean(overlay && (overlay.proposalCount > 0 || overlay.metricCount > 0));
   const baseStyle =
     data?.forceStraight === true
       ? {
@@ -527,9 +503,7 @@ const edgeTypes = {
   specEdge: SpecFlowEdgeView,
 };
 
-function edgeDirectionToneClassName(
-  tone: SpecGraphCanvasEdgeDirectionLegendItem["tone"],
-) {
+function edgeDirectionToneClassName(tone: SpecGraphCanvasEdgeDirectionLegendItem["tone"]) {
   if (tone === "depends") return styles.edgeDirectionSwatchDepends;
   if (tone === "refines") return styles.edgeDirectionSwatchRefines;
   return styles.edgeDirectionSwatchRelates;
@@ -594,25 +568,26 @@ function SpecGraphCanvasInner({
   );
   const [forceLayoutEnabled, setForceLayoutEnabled] = useState(false);
   const [forceLiveState, setForceLiveState] = useState<ForceLiveState>("off");
-  const [forceLivePositions, setForceLivePositions] =
-    useState<Map<string, SpecGraphCanvasLayoutPosition> | null>(null);
+  const [forceLivePositions, setForceLivePositions] = useState<Map<
+    string,
+    SpecGraphCanvasLayoutPosition
+  > | null>(null);
   const [edgeDetailMode, setEdgeDetailMode] = useState<SpecGraphCanvasEdgeDetailMode>(() =>
     readSpecGraphCanvasEdgeDetailMode(getSpecGraphCanvasEdgeDetailStorage()),
   );
   const [edgeRouteMode, setEdgeRouteMode] = useState<SpecGraphCanvasEdgeRouteMode>(() =>
     readSpecGraphCanvasEdgeRouteMode(getSpecGraphCanvasEdgeDetailStorage()),
   );
-  const [collapsedSubtreeNodeIds, setCollapsedSubtreeNodeIds] = useState<
-    ReadonlySet<string>
-  >(() => new Set());
+  const [collapsedSubtreeNodeIds, setCollapsedSubtreeNodeIds] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
   const [canvasZoom, setCanvasZoom] = useState(1);
   const [canvasViewport, setCanvasViewport] = useState<CanvasViewport>({
     x: 0,
     y: 0,
     zoom: 1,
   });
-  const [layoutOverrides, setLayoutOverrides] =
-    useState<SpecGraphCanvasLayoutOverrides>({});
+  const [layoutOverrides, setLayoutOverrides] = useState<SpecGraphCanvasLayoutOverrides>({});
   const subgraphDragRef = useRef<SpecGraphCanvasSubgraphDrag | null>(null);
   const [hoverCandidate, setHoverCandidate] = useState<HoverPreviewState | null>(null);
   const [hoverPreview, setHoverPreview] = useState<HoverPreviewState | null>(null);
@@ -620,15 +595,12 @@ function SpecGraphCanvasInner({
   const forceLiveFrameRef = useRef<number | null>(null);
   const forceLiveAlphaRef = useRef(FORCE_LIVE_INITIAL_ALPHA);
   const canvasViewportRef = useRef<CanvasViewport>({ x: 0, y: 0, zoom: 1 });
-  const {
-    fitBounds,
-    getNode,
-    getNodes,
-    setCenter,
-    viewportInitialized,
-  } = useReactFlow<SpecFlowNode>();
-  const activeSelectedNodeId = selectedNodeId === undefined ? internalSelectedNodeId : selectedNodeId;
-  const activeSelectedEdgeId = selectedEdgeId === undefined ? internalSelectedEdgeId : selectedEdgeId;
+  const { fitBounds, getNode, getNodes, setCenter, viewportInitialized } =
+    useReactFlow<SpecFlowNode>();
+  const activeSelectedNodeId =
+    selectedNodeId === undefined ? internalSelectedNodeId : selectedNodeId;
+  const activeSelectedEdgeId =
+    selectedEdgeId === undefined ? internalSelectedEdgeId : selectedEdgeId;
   const focusedNodeIdRef = useRef<string | null>(null);
   const focusedEdgeIdRef = useRef<string | null>(null);
   const previewDetailState = useSpecNodePreviewDetail({
@@ -636,18 +608,11 @@ function SpecGraphCanvasInner({
     url: specNodeDetailUrl,
   });
   const subtreeCollapseModel = useMemo(
-    () =>
-      buildSpecGraphCanvasSubtreeCollapseModel(
-        state.data,
-        collapsedSubtreeNodeIds,
-      ),
+    () => buildSpecGraphCanvasSubtreeCollapseModel(state.data, collapsedSubtreeNodeIds),
     [collapsedSubtreeNodeIds, state.data],
   );
   const subtreeVisibleNodeIds = useMemo(
-    () =>
-      new Set(
-        subtreeCollapseModel.response.graph.nodes.map((node) => node.node_id),
-      ),
+    () => new Set(subtreeCollapseModel.response.graph.nodes.map((node) => node.node_id)),
     [subtreeCollapseModel.response.graph.nodes],
   );
   const { nodes: baseNodes, edges } = useMemo(
@@ -655,12 +620,7 @@ function SpecGraphCanvasInner({
     [layoutPreset, subtreeCollapseModel.response],
   );
   const effectiveEdgeDetailMode = useMemo(
-    () =>
-      resolveSpecGraphCanvasEdgeDetailMode(
-        edgeDetailMode,
-        canvasZoom,
-        layoutPreset,
-      ),
+    () => resolveSpecGraphCanvasEdgeDetailMode(edgeDetailMode, canvasZoom, layoutPreset),
     [canvasZoom, edgeDetailMode, layoutPreset],
   );
   const edgeDirectionLegend = useMemo(
@@ -675,21 +635,13 @@ function SpecGraphCanvasInner({
     () => state.data.graph.nodes.map((node) => node.node_id),
     [state.data.graph.nodes],
   );
-  const baseSpecNodes = useMemo(
-    () => baseNodes.map((node) => node.data.spec),
-    [baseNodes],
-  );
+  const baseSpecNodes = useMemo(() => baseNodes.map((node) => node.data.spec), [baseNodes]);
   const gapFilterCounts = useMemo(
     () => countSpecGraphCanvasGapFilters(baseSpecNodes),
     [baseSpecNodes],
   );
   const visibleNodeIds = useMemo(
-    () =>
-      new Set(
-        filterSpecGraphCanvasNodes(baseSpecNodes, gapFilter).map(
-          (node) => node.node_id,
-        ),
-      ),
+    () => new Set(filterSpecGraphCanvasNodes(baseSpecNodes, gapFilter).map((node) => node.node_id)),
     [baseSpecNodes, gapFilter],
   );
   const forceLayoutVisibleNodes = useMemo(
@@ -707,20 +659,10 @@ function SpecGraphCanvasInner({
           }),
         )
         .map((edge) => edge.data!.specEdge),
-    [
-      activeSelectedEdgeId,
-      activeSelectedNodeId,
-      edges,
-      effectiveEdgeDetailMode,
-      visibleNodeIds,
-    ],
+    [activeSelectedEdgeId, activeSelectedNodeId, edges, effectiveEdgeDetailMode, visibleNodeIds],
   );
   const forceLayoutTickInput = useMemo(
-    () =>
-      buildSpecGraphForceLayoutTickInput(
-        forceLayoutVisibleNodes,
-        forceLayoutVisibleEdgeSpecs,
-      ),
+    () => buildSpecGraphForceLayoutTickInput(forceLayoutVisibleNodes, forceLayoutVisibleEdgeSpecs),
     [forceLayoutVisibleEdgeSpecs, forceLayoutVisibleNodes],
   );
   const forceLayoutBudgetModel = useMemo(
@@ -739,32 +681,20 @@ function SpecGraphCanvasInner({
         edgeCount: forceLayoutVisibleEdgeSpecs.length,
         explicitEnabled: forceLayoutEnabled,
       }),
-    [
-      forceLayoutEnabled,
-      forceLayoutVisibleEdgeSpecs.length,
-      forceLayoutVisibleNodes.length,
-    ],
+    [forceLayoutEnabled, forceLayoutVisibleEdgeSpecs.length, forceLayoutVisibleNodes.length],
   );
   const forceLayoutPositions = useMemo(
     () =>
       forceLayoutRuntimeModel.active
-        ? computeSpecGraphForceLayoutPositions(
-            forceLayoutVisibleNodes,
-            forceLayoutVisibleEdgeSpecs,
-          )
+        ? computeSpecGraphForceLayoutPositions(forceLayoutVisibleNodes, forceLayoutVisibleEdgeSpecs)
         : null,
-    [
-      forceLayoutRuntimeModel.active,
-      forceLayoutVisibleEdgeSpecs,
-      forceLayoutVisibleNodes,
-    ],
+    [forceLayoutRuntimeModel.active, forceLayoutVisibleEdgeSpecs, forceLayoutVisibleNodes],
   );
   const effectiveForceLayoutPositions =
     forceLayoutRuntimeModel.active && forceLiveState !== "off" && forceLivePositions
       ? forceLivePositions
       : forceLayoutPositions;
-  const forceLiveOverlayActive =
-    forceLiveState === "running" || forceLiveState === "paused";
+  const forceLiveOverlayActive = forceLiveState === "running" || forceLiveState === "paused";
   const forcePositionedBaseNodes = useMemo(() => {
     if (!effectiveForceLayoutPositions) return baseNodes;
     return baseNodes.map((node) => ({
@@ -824,26 +754,24 @@ function SpecGraphCanvasInner({
       positionedBaseNodes
         .filter((node) => visibleNodeIds.has(node.id))
         .map((node) => ({
-        ...node,
-        selected: node.id === activeSelectedNodeId,
-        data: {
-          ...node.data,
-          forceGlyph: forceLayoutRuntimeModel.active,
-          lifecycleBadge: lifecycleBadgesByNode?.get(node.id) ?? null,
-          edgeEndpointHighlighted: selectedEdgeEndpointIds.has(node.id),
-          overlay: overlays?.nodesById.get(node.id) ?? null,
-          subtreeCollapsed: collapsedSubtreeNodeIds.has(node.id),
-          subtreeChildCount:
-            subtreeCollapseModel.childCountsByNodeId.get(node.id) ?? 0,
-          subtreeDescendantCount:
-            subtreeCollapseModel.descendantCountsByNodeId.get(node.id) ?? 0,
-          subtreeHiddenDescendantCount:
-            subtreeCollapseModel.hiddenDescendantCountsByNodeId.get(node.id) ?? 0,
-          onHoverPreviewIntent: showHoverPreviewAfterDelay,
-          onHoverPreviewClear: clearHoverPreview,
-          onOverlayClick: onNodeOverlayClick,
-          onSubtreeCollapseToggle: toggleSubtreeCollapse,
-        },
+          ...node,
+          selected: node.id === activeSelectedNodeId,
+          data: {
+            ...node.data,
+            forceGlyph: forceLayoutRuntimeModel.active,
+            lifecycleBadge: lifecycleBadgesByNode?.get(node.id) ?? null,
+            edgeEndpointHighlighted: selectedEdgeEndpointIds.has(node.id),
+            overlay: overlays?.nodesById.get(node.id) ?? null,
+            subtreeCollapsed: collapsedSubtreeNodeIds.has(node.id),
+            subtreeChildCount: subtreeCollapseModel.childCountsByNodeId.get(node.id) ?? 0,
+            subtreeDescendantCount: subtreeCollapseModel.descendantCountsByNodeId.get(node.id) ?? 0,
+            subtreeHiddenDescendantCount:
+              subtreeCollapseModel.hiddenDescendantCountsByNodeId.get(node.id) ?? 0,
+            onHoverPreviewIntent: showHoverPreviewAfterDelay,
+            onHoverPreviewClear: clearHoverPreview,
+            onOverlayClick: onNodeOverlayClick,
+            onSubtreeCollapseToggle: toggleSubtreeCollapse,
+          },
         })),
     [
       activeSelectedNodeId,
@@ -871,7 +799,7 @@ function SpecGraphCanvasInner({
           isSpecGraphCanvasEdgeVisible(edge.data!.specEdge, effectiveEdgeDetailMode, {
             selectedEdgeId: activeSelectedEdgeId,
             selectedNodeId: activeSelectedNodeId,
-          })
+          }),
         )
         .map((edge): SpecFlowEdge => ({
           ...edge,
@@ -897,10 +825,7 @@ function SpecGraphCanvasInner({
     ],
   );
   const forceLiveOverlayEdges = useMemo((): ForceLiveOverlayEdge[] => {
-    if (
-      !effectiveForceLayoutPositions ||
-      !forceLiveOverlayActive
-    ) {
+    if (!effectiveForceLayoutPositions || !forceLiveOverlayActive) {
       return [];
     }
     return flowEdges.flatMap((edge) => {
@@ -915,10 +840,7 @@ function SpecGraphCanvasInner({
       const deltaY = targetY - sourceY;
       const length = Math.hypot(deltaX, deltaY);
       if (length <= 0) return [];
-      const trim = Math.max(
-        0,
-        Math.min(FORCE_GLYPH_RADIUS + 2, length / 2 - 1),
-      );
+      const trim = Math.max(0, Math.min(FORCE_GLYPH_RADIUS + 2, length / 2 - 1));
       const unitX = deltaX / length;
       const unitY = deltaY / length;
       const startX = sourceX + unitX * trim;
@@ -926,48 +848,29 @@ function SpecGraphCanvasInner({
       const endX = targetX - unitX * trim;
       const endY = targetY - unitY * trim;
       const selected = edge.id === activeSelectedEdgeId;
-      const stroke =
-        selected
-          ? "var(--gs-accent)"
-          : typeof edge.style?.stroke === "string"
-            ? edge.style.stroke
-            : "#4e689b";
+      const stroke = selected
+        ? "var(--gs-accent)"
+        : typeof edge.style?.stroke === "string"
+          ? edge.style.stroke
+          : "#4e689b";
       const strokeDasharray =
-        typeof edge.style?.strokeDasharray === "string"
-          ? edge.style.strokeDasharray
-          : undefined;
+        typeof edge.style?.strokeDasharray === "string" ? edge.style.strokeDasharray : undefined;
       const baseOpacity = cssNumericValue(edge.style?.opacity, 0.88);
       const baseStrokeWidth = cssNumericValue(edge.style?.strokeWidth, 1.65);
       return [
         {
           id: edge.id,
-          path: [
-            `M ${startX}`,
-            `${startY}`,
-            `L ${endX}`,
-            `${endY}`,
-          ].join(" "),
+          path: [`M ${startX}`, `${startY}`, `L ${endX}`, `${endY}`].join(" "),
           opacity: selected ? 1 : baseOpacity,
           stroke,
           strokeDasharray,
-          strokeWidth: selected
-            ? Math.max(baseStrokeWidth * 1.45, 2.2)
-            : baseStrokeWidth,
+          strokeWidth: selected ? Math.max(baseStrokeWidth * 1.45, 2.2) : baseStrokeWidth,
         },
       ];
     });
-  }, [
-    activeSelectedEdgeId,
-    effectiveForceLayoutPositions,
-    forceLiveOverlayActive,
-    flowEdges,
-  ]);
+  }, [activeSelectedEdgeId, effectiveForceLayoutPositions, forceLiveOverlayActive, flowEdges]);
   const fullSelection = useMemo(
-    () =>
-      buildSpecGraphSelection(
-        state.data,
-        activeSelectedNodeId ?? null,
-      ),
+    () => buildSpecGraphSelection(state.data, activeSelectedNodeId ?? null),
     [activeSelectedNodeId, state.data],
   );
   const selection = useMemo(
@@ -1006,7 +909,7 @@ function SpecGraphCanvasInner({
     ? buildSpecNodeHoverPreview(hoverPreview.node, hoverPreviewDetail)
     : null;
   const hoverPreviewLifecycleBadge = hoverPreview
-    ? lifecycleBadgesByNode?.get(hoverPreview.node.node_id) ?? null
+    ? (lifecycleBadgesByNode?.get(hoverPreview.node.node_id) ?? null)
     : null;
   const forceLayoutBlocked = !forceLayoutBudgetModel.active;
   const forceLayoutGuardDiagnostic = forceLayoutGuardDiagnosticState(
@@ -1029,17 +932,17 @@ function SpecGraphCanvasInner({
     : `${forceLiveButtonLabel} Force relaxation`;
   const layoutCycleShortcutLabel = "Alt+[ / Alt+]";
   const layoutOverrideCount = Object.keys(layoutOverrides).length;
-  const updateLayoutPreset = useCallback((preset: SpecGraphCanvasLayoutPreset) => {
-    clearHoverPreview();
-    setForceLayoutEnabled(false);
-    setForceLiveState("off");
-    setForceLivePositions(null);
-    setLayoutPreset(preset);
-    writeSpecGraphCanvasLayoutPreset(
-      getSpecGraphCanvasLayoutPresetStorage(),
-      preset,
-    );
-  }, [clearHoverPreview]);
+  const updateLayoutPreset = useCallback(
+    (preset: SpecGraphCanvasLayoutPreset) => {
+      clearHoverPreview();
+      setForceLayoutEnabled(false);
+      setForceLiveState("off");
+      setForceLivePositions(null);
+      setLayoutPreset(preset);
+      writeSpecGraphCanvasLayoutPreset(getSpecGraphCanvasLayoutPresetStorage(), preset);
+    },
+    [clearHoverPreview],
+  );
   const toggleForceLayout = useCallback(() => {
     clearHoverPreview();
     setForceLayoutEnabled((current) => {
@@ -1105,34 +1008,29 @@ function SpecGraphCanvasInner({
     if (forceLiveState === "running") pauseForceLiveLayout();
     else if (forceLiveState === "paused") resumeForceLiveLayout();
     else startForceLiveLayout();
-  }, [
-    forceLiveState,
-    pauseForceLiveLayout,
-    resumeForceLiveLayout,
-    startForceLiveLayout,
-  ]);
+  }, [forceLiveState, pauseForceLiveLayout, resumeForceLiveLayout, startForceLiveLayout]);
   const reheatForceLiveLayout = useCallback(() => {
     if (!forceLayoutRuntimeModel.active || forceLiveState === "off") return;
     setCanvasViewport(canvasViewportRef.current);
     forceLiveAlphaRef.current = FORCE_LIVE_INITIAL_ALPHA;
     setForceLiveState("running");
   }, [forceLayoutRuntimeModel.active, forceLiveState]);
-  const updateEdgeDetailMode = useCallback((mode: SpecGraphCanvasEdgeDetailMode) => {
-    clearHoverPreview();
-    setEdgeDetailMode(mode);
-    writeSpecGraphCanvasEdgeDetailMode(
-      getSpecGraphCanvasEdgeDetailStorage(),
-      mode,
-    );
-  }, [clearHoverPreview]);
-  const updateEdgeRouteMode = useCallback((mode: SpecGraphCanvasEdgeRouteMode) => {
-    clearHoverPreview();
-    setEdgeRouteMode(mode);
-    writeSpecGraphCanvasEdgeRouteMode(
-      getSpecGraphCanvasEdgeDetailStorage(),
-      mode,
-    );
-  }, [clearHoverPreview]);
+  const updateEdgeDetailMode = useCallback(
+    (mode: SpecGraphCanvasEdgeDetailMode) => {
+      clearHoverPreview();
+      setEdgeDetailMode(mode);
+      writeSpecGraphCanvasEdgeDetailMode(getSpecGraphCanvasEdgeDetailStorage(), mode);
+    },
+    [clearHoverPreview],
+  );
+  const updateEdgeRouteMode = useCallback(
+    (mode: SpecGraphCanvasEdgeRouteMode) => {
+      clearHoverPreview();
+      setEdgeRouteMode(mode);
+      writeSpecGraphCanvasEdgeRouteMode(getSpecGraphCanvasEdgeDetailStorage(), mode);
+    },
+    [clearHoverPreview],
+  );
 
   useOnViewportChange({
     onChange: (viewport) => {
@@ -1143,9 +1041,7 @@ function SpecGraphCanvasInner({
         zoom: viewport.zoom,
       };
       canvasViewportRef.current = nextViewport;
-      setCanvasZoom((currentZoom) =>
-        Math.abs(currentZoom - zoom) < 0.02 ? currentZoom : zoom,
-      );
+      setCanvasZoom((currentZoom) => (Math.abs(currentZoom - zoom) < 0.02 ? currentZoom : zoom));
       if (!forceLiveOverlayActive) return;
       setCanvasViewport((currentViewport) =>
         Math.abs(currentViewport.x - nextViewport.x) < 0.5 &&
@@ -1215,19 +1111,12 @@ function SpecGraphCanvasInner({
         return next;
       });
     },
-    [
-      forceLayoutPositions,
-      forceLayoutRuntimeModel.active,
-      reheatForceLiveLayout,
-    ],
+    [forceLayoutPositions, forceLayoutRuntimeModel.active, reheatForceLiveLayout],
   );
 
   const resetLayoutOverrides = useCallback(() => {
     clearHoverPreview();
-    removeSpecGraphCanvasLayoutOverrides(
-      getSpecGraphCanvasLayoutStorage(),
-      layoutStorageKey,
-    );
+    removeSpecGraphCanvasLayoutOverrides(getSpecGraphCanvasLayoutStorage(), layoutStorageKey);
     setLayoutOverrides({});
   }, [clearHoverPreview, layoutStorageKey]);
 
@@ -1296,11 +1185,7 @@ function SpecGraphCanvasInner({
   }, [forceLayoutRuntimeModel.active]);
 
   useEffect(() => {
-    if (
-      !forceLayoutRuntimeModel.active ||
-      forceLiveState !== "running" ||
-      !forceLayoutPositions
-    ) {
+    if (!forceLayoutRuntimeModel.active || forceLiveState !== "running" || !forceLayoutPositions) {
       return undefined;
     }
 
@@ -1339,22 +1224,14 @@ function SpecGraphCanvasInner({
         forceLiveFrameRef.current = null;
       }
     };
-  }, [
-    forceLayoutPositions,
-    forceLayoutRuntimeModel.active,
-    forceLayoutTickInput,
-    forceLiveState,
-  ]);
+  }, [forceLayoutPositions, forceLayoutRuntimeModel.active, forceLayoutTickInput, forceLiveState]);
 
   useEffect(() => {
     if (activeSelectedNodeId && !selection) updateSelectedNodeId(null);
   }, [activeSelectedNodeId, selection, updateSelectedNodeId]);
 
   useEffect(() => {
-    if (
-      activeSelectedEdgeId &&
-      !edges.some((edge) => edge.id === activeSelectedEdgeId)
-    ) {
+    if (activeSelectedEdgeId && !edges.some((edge) => edge.id === activeSelectedEdgeId)) {
       updateSelectedEdgeId(null);
     }
   }, [activeSelectedEdgeId, edges, updateSelectedEdgeId]);
@@ -1433,23 +1310,23 @@ function SpecGraphCanvasInner({
     >
       <div className={styles.canvasFilterDock}>
         <div className={styles.gapFilterDock} aria-label="Canvas gap filters">
-        {SPEC_GRAPH_CANVAS_GAP_FILTERS.map((filter) => (
-          <button
-            key={filter}
-            type="button"
-            className={[
-              styles.gapFilterButton,
-              gapFilter === filter ? styles.gapFilterButtonActive : "",
-            ]
-              .filter(Boolean)
-              .join(" ")}
-            aria-pressed={gapFilter === filter}
-            onClick={() => setGapFilter(filter)}
-          >
-            <span>{SPEC_GRAPH_CANVAS_GAP_FILTER_LABELS[filter]}</span>
-            <span>{gapFilterCounts[filter]}</span>
-          </button>
-        ))}
+          {SPEC_GRAPH_CANVAS_GAP_FILTERS.map((filter) => (
+            <button
+              key={filter}
+              type="button"
+              className={[
+                styles.gapFilterButton,
+                gapFilter === filter ? styles.gapFilterButtonActive : "",
+              ]
+                .filter(Boolean)
+                .join(" ")}
+              aria-pressed={gapFilter === filter}
+              onClick={() => setGapFilter(filter)}
+            >
+              <span>{SPEC_GRAPH_CANVAS_GAP_FILTER_LABELS[filter]}</span>
+              <span>{gapFilterCounts[filter]}</span>
+            </button>
+          ))}
         </div>
         <div
           className={styles.layoutPresetDock}
@@ -1584,10 +1461,7 @@ function SpecGraphCanvasInner({
             </button>
           ))}
         </div>
-        <div
-          className={styles.edgeDirectionDock}
-          aria-label="Canvas edge direction legend"
-        >
+        <div className={styles.edgeDirectionDock} aria-label="Canvas edge direction legend">
           {edgeDirectionLegend.map((item) => (
             <span
               key={item.edgeKind}
@@ -1596,10 +1470,7 @@ function SpecGraphCanvasInner({
               title={item.title}
             >
               <span
-                className={[
-                  styles.edgeDirectionSwatch,
-                  edgeDirectionToneClassName(item.tone),
-                ]
+                className={[styles.edgeDirectionSwatch, edgeDirectionToneClassName(item.tone)]
                   .filter(Boolean)
                   .join(" ")}
                 style={{ color: item.toneColor }}
@@ -1732,9 +1603,7 @@ function SpecGraphCanvasInner({
         </svg>
       ) : null}
       {nodes.length === 0 ? (
-        <div className={styles.emptyFilterState}>
-          No nodes match the active canvas gap filter.
-        </div>
+        <div className={styles.emptyFilterState}>No nodes match the active canvas gap filter.</div>
       ) : null}
       {hoverPreview && hoverPreviewModel ? (
         <SpecNodeHoverPreview
