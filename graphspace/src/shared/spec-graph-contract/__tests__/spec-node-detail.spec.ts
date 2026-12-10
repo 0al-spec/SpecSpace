@@ -1,6 +1,66 @@
 import { describe, expect, it } from "vitest";
 import { parseSpecNodeDetail } from "../parsers/parse-spec-node-detail";
 
+const baseDetail = { node_id: "TRAY-SPEC", data: { id: "TRAY-SPEC", title: "Tray" } };
+const nativeProjection = {
+  schema_version: "spec_node_scenarios/v1",
+  state: "present",
+  source: { kind: "specgraph_native", ref: "specification.bdd_scenarios", sha256: "a".repeat(64) },
+  native: [
+    { id: "TRAY-03", scenario: "Move the tray", steps: ["When I move it", "When I move it"] },
+    { id: "TRAY-01", steps: ["Given a tray"] },
+  ],
+};
+
+describe("optional scenario projection", () => {
+  it("preserves ordered native entries and exact linked text", () => {
+    const linkedProjection = {
+      schema_version: "spec_node_scenarios/v1",
+      state: "present",
+      source: { kind: "linked_gherkin", ref: "tray_examples", sha256: "b".repeat(64) },
+      gherkin_preview: "# language: ru\r\n    Примеры:\r\n      | <цвет> |\r\n",
+    };
+    for (const scenario_projection of [nativeProjection, linkedProjection]) {
+      expect(parseSpecNodeDetail({ ...baseDetail, scenario_projection })).toEqual({
+        kind: "ok",
+        data: { ...baseDetail, scenario_projection },
+      });
+    }
+  });
+
+  it.each([
+    { ...nativeProjection, schema_version: "spec_node_scenarios/v2" },
+    { ...nativeProjection, native: [nativeProjection.native[0], nativeProjection.native[0]] },
+    { ...nativeProjection, gherkin_preview: "Extra representation" },
+    { ...nativeProjection, source: { ...nativeProjection.source, ref: "/hidden/path" } },
+  ])("keeps raw node detail when a projection is invalid", (scenario_projection) => {
+    expect(parseSpecNodeDetail({ ...baseDetail, scenario_projection })).toEqual({
+      kind: "ok",
+      data: {
+        ...baseDetail,
+        scenario_projection: {
+          schema_version: "spec_node_scenarios/v1",
+          state: "unavailable",
+          finding: { code: "invalid_projection" },
+        },
+      },
+    });
+  });
+
+  it("distinguishes explicit empty scenarios from an older response", () => {
+    expect(parseSpecNodeDetail(baseDetail)).toEqual({ kind: "ok", data: baseDetail });
+    const scenario_projection = {
+      schema_version: "spec_node_scenarios/v1",
+      state: "empty",
+      source: nativeProjection.source,
+    };
+    expect(parseSpecNodeDetail({ ...baseDetail, scenario_projection })).toEqual({
+      kind: "ok",
+      data: { ...baseDetail, scenario_projection },
+    });
+  });
+});
+
 describe("parseSpecNodeDetail", () => {
   it("parses the focused /api/v1/spec-nodes response shape", () => {
     const result = parseSpecNodeDetail({
@@ -31,9 +91,7 @@ describe("parseSpecNodeDetail", () => {
     expect(result.kind).toBe("ok");
     if (result.kind !== "ok") return;
     const specification = result.data.data.specification as Record<string, unknown>;
-    expect(specification.objective).toBe(
-      "Define the graph contract.",
-    );
+    expect(specification.objective).toBe("Define the graph contract.");
     expect((result.data.data as Record<string, unknown>).future_field).toEqual({
       kept: true,
     });
@@ -49,9 +107,7 @@ describe("parseSpecNodeDetail", () => {
   });
 
   it("returns parse-error for missing raw node data", () => {
-    expect(parseSpecNodeDetail({ node_id: "SG-SPEC-0001" }).kind).toBe(
-      "parse-error",
-    );
+    expect(parseSpecNodeDetail({ node_id: "SG-SPEC-0001" }).kind).toBe("parse-error");
   });
 
   it("accepts loose raw YAML fields for client-side normalization", () => {

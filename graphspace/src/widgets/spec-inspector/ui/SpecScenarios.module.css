@@ -1,0 +1,222 @@
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--gs-space-3);
+  margin-bottom: var(--gs-space-4);
+}
+
+.header > h3 {
+  margin: 0;
+}
+
+.origin,
+.tags {
+  color: var(--gs-muted);
+  font-family: var(--gs-mono);
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.origin {
+  border: 1px solid var(--gs-rule-soft);
+  border-radius: var(--gs-radius-pill);
+  padding: var(--gs-space-1) var(--gs-space-3);
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gs-space-4);
+  margin: 0;
+  padding: 0;
+}
+
+.intro {
+  display: grid;
+  gap: var(--gs-space-3);
+  padding: var(--gs-space-2) var(--gs-space-2) var(--gs-space-4);
+}
+
+.card {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--gs-rule-soft);
+  border-radius: var(--gs-radius-md);
+  background: var(--gs-panel);
+}
+
+.cardHeader,
+.cardToggle {
+  padding: var(--gs-space-5) var(--gs-space-6);
+}
+
+.cardToggle {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--gs-space-6);
+  align-items: center;
+  cursor: pointer;
+  list-style: none;
+}
+
+.cardToggle::-webkit-details-marker {
+  display: none;
+}
+
+.cardToggle::after {
+  display: block;
+  width: 7px;
+  height: 7px;
+  border-right: 1.5px solid var(--gs-muted);
+  border-bottom: 1.5px solid var(--gs-muted);
+  margin-inline-end: var(--gs-space-1);
+  content: "";
+  transform: rotate(-45deg);
+}
+
+.card[open] > .cardToggle::after {
+  transform: rotate(45deg) translateY(-2px);
+}
+
+:where(.card[open]) > .cardToggle,
+.cardToggle:hover {
+  background: color-mix(in srgb, var(--gs-paper) 65%, var(--gs-panel));
+}
+
+.tags,
+.title {
+  display: block;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.title {
+  color: var(--gs-ink);
+  font-family: var(--gs-sans);
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.4;
+}
+
+.intro > .title {
+  font-family: var(--gs-serif);
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.tags + .title {
+  margin-top: var(--gs-space-2);
+}
+
+.body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gs-space-5);
+  border-top: 1px solid var(--gs-rule-soft);
+  padding: var(--gs-space-6);
+}
+
+.steps {
+  display: grid;
+  gap: var(--gs-space-3);
+  border-inline-start: 2px solid color-mix(in srgb, var(--gs-accent) 27%, var(--gs-panel));
+  margin: 0;
+  padding: 0 0 0 var(--gs-space-5);
+}
+
+.cards > li::marker,
+.step::marker {
+  color: transparent;
+}
+
+.step,
+.note {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--gs-ink);
+  font-size: 12px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+
+.note {
+  color: var(--gs-muted);
+}
+
+.keyword {
+  color: var(--gs-accent);
+  font-weight: 650;
+}
+
+.tableScroll,
+.sourceScroll {
+  max-width: 100%;
+  overflow: auto;
+  border-radius: var(--gs-radius-sm);
+}
+
+.table {
+  width: 100%;
+  border: 1px solid var(--gs-rule-soft);
+  border-collapse: collapse;
+  color: var(--gs-ink);
+  font-size: 12px;
+  line-height: 1.4;
+  text-align: start;
+}
+
+.table caption {
+  padding: 0 0 var(--gs-space-3);
+  color: var(--gs-muted);
+  font-size: 11px;
+  font-weight: 650;
+  text-align: start;
+}
+
+.table :is(th, td) {
+  border: 1px solid var(--gs-rule-soft);
+  padding: var(--gs-space-3) var(--gs-space-4);
+  text-align: start;
+  vertical-align: top;
+}
+
+.table th {
+  background: var(--gs-paper);
+  font-weight: 650;
+}
+
+.source {
+  margin-top: var(--gs-space-5);
+}
+
+.sourceToggle {
+  width: fit-content;
+  color: var(--gs-muted);
+  cursor: pointer;
+  font-size: 11px;
+}
+
+.sourceScroll {
+  max-height: 26rem;
+  border: 1px solid var(--gs-rule-soft);
+  margin-top: var(--gs-space-3);
+  background: var(--gs-panel);
+}
+
+.sourceScroll pre {
+  margin: 0;
+  padding: var(--gs-space-4);
+  font-family: var(--gs-mono);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.cardToggle:focus-visible,
+.sourceToggle:focus-visible,
+.tableScroll:focus-visible,
+.sourceScroll:focus-visible {
+  outline: 2px solid var(--gs-accent);
+  outline-offset: -2px;
+}

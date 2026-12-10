@@ -4,10 +4,7 @@ import {
   type SpecNodeDetailResponse,
 } from "@/shared/spec-graph-contract";
 
-type SpecNodeDetailParseFailure = Exclude<
-  ParseResult<SpecNodeDetailResponse>,
-  { kind: "ok" }
->;
+type SpecNodeDetailParseFailure = Exclude<ParseResult<SpecNodeDetailResponse>, { kind: "ok" }>;
 
 export type SpecNodeDetailFetchFailure =
   | { kind: "http-error"; status: number; statusText: string; body?: unknown }
@@ -16,8 +13,7 @@ export type SpecNodeDetailFetchFailure =
   | SpecNodeDetailParseFailure;
 
 export type SpecNodeDetailFetchResult =
-  | { kind: "ok"; data: SpecNodeDetailResponse }
-  | SpecNodeDetailFetchFailure;
+  { kind: "ok"; data: SpecNodeDetailResponse } | SpecNodeDetailFetchFailure;
 
 type FetchSpecNodeDetailArgs = {
   nodeId: string;
@@ -80,5 +76,12 @@ export async function fetchSpecNodeDetail({
 
   const parsed = parseSpecNodeDetail(payload);
   if (parsed.kind !== "ok") return parsed;
+  if (parsed.data.node_id !== nodeId) {
+    return {
+      kind: "invariant-violation",
+      message: "Response belongs to a different spec node",
+      raw: payload,
+    };
+  }
   return { kind: "ok", data: parsed.data };
 }

@@ -77,15 +77,9 @@ describe("buildSpecInspectorModel", () => {
       "refined_by",
       "relates_to",
     ]);
-    expect(model.relationGroups[0].items.map((item) => item.nodeId)).toEqual([
-      "SG-SPEC-RUNTIME",
-    ]);
-    expect(model.relationGroups[2].items.map((item) => item.nodeId)).toEqual([
-      "SG-SPEC-RUNTIME",
-    ]);
-    expect(model.relationGroups[3].items.map((item) => item.nodeId)).toEqual([
-      "SG-SPEC-EVIDENCE",
-    ]);
+    expect(model.relationGroups[0].items.map((item) => item.nodeId)).toEqual(["SG-SPEC-RUNTIME"]);
+    expect(model.relationGroups[2].items.map((item) => item.nodeId)).toEqual(["SG-SPEC-RUNTIME"]);
+    expect(model.relationGroups[3].items.map((item) => item.nodeId)).toEqual(["SG-SPEC-EVIDENCE"]);
   });
 
   it("marks missing relation endpoints as broken", () => {
@@ -127,10 +121,7 @@ describe("buildSpecInspectorModel", () => {
         id: "SG-SPEC-ROOT",
         created_at: "2026-04-03T12:19:31Z",
         updated_at: "2026-05-11T09:47:49Z",
-        acceptance: [
-          "Defines objective",
-          { malformed: "criterion" },
-        ],
+        acceptance: ["Defines objective", { malformed: "criterion" }],
         acceptance_evidence: [
           {
             criterion: "Defines objective",
@@ -178,9 +169,7 @@ describe("buildSpecInspectorModel", () => {
       hasEvidence: true,
     });
     expect(model.detail?.acceptance[1].malformed).toBe(true);
-    expect(model.detail?.terminology).toEqual([
-      { term: "node", definition: "A governed record." },
-    ]);
+    expect(model.detail?.terminology).toEqual([{ term: "node", definition: "A governed record." }]);
     expect(model.detail?.decisions[0]).toEqual({
       id: "D1",
       statement: "Keep YAML canonical.",
@@ -188,9 +177,25 @@ describe("buildSpecInspectorModel", () => {
     });
     expect(model.detail?.invariants[0].id).toBe("INV-1");
     expect(model.detail?.inputs).toEqual(["README.md"]);
-    expect(model.detail?.runtime).toEqual([
-      { label: "Gate state", value: "review_pending" },
-    ]);
+    expect(model.detail?.runtime).toEqual([{ label: "Gate state", value: "review_pending" }]);
+  });
+
+  it("reads authored BoundarySpec scope even when an adapter supplies display aliases", () => {
+    const selected = node({ node_id: "example.tray", kind: "BoundarySpec" });
+    const selection = { specDir: "specs/nodes", node: selected, nodes: [selected], edges: [] };
+    const authoredScope = { includes: ["Label a tray"], excludes: ["Manufacture the tray"] };
+
+    for (const scope of [authoredScope, { ...authoredScope, in: [], out: [] }]) {
+      const model = buildSpecInspectorModel(selection, {
+        id: selected.node_id,
+        kind: "BoundarySpec",
+        scope,
+      });
+      expect(model.detail?.scope).toEqual({
+        in: ["Label a tray"],
+        out: ["Manufacture the tray"],
+      });
+    }
   });
 
   it("normalizes loose raw detail fields after permissive parsing", () => {
@@ -220,9 +225,7 @@ describe("buildSpecInspectorModel", () => {
         hasEvidence: false,
       },
     ]);
-    expect(model.detail?.evidence).toEqual([
-      { criterion: "Manual evidence note", evidence: null },
-    ]);
+    expect(model.detail?.evidence).toEqual([{ criterion: "Manual evidence note", evidence: null }]);
     expect(model.detail?.inputs).toEqual(["README.md"]);
     expect(model.detail?.outputs).toEqual(['{\n  "path": "dist/spec.md"\n}']);
     expect(model.detail?.rawSpecification).toBeNull();

@@ -40,6 +40,18 @@ for the browser experience. It complements, but does not replace:
 - cross-repo roadmap documents for sequencing across SpecGraph, SpecSpace, and
   Platform.
 
+## Authored scenarios in the spec-node inspector
+
+Status: file-backed consumer implemented for review. Producer publication is a
+follow-up under RFC 0223.
+
+A read-only **Scenarios** section in the existing inspector displays
+validated native SpecGraph entries as ordered steps and source-pinned linked
+Gherkin as an authored text preview. The optional node-detail projection has
+its own error state and preserves the workspace and node binding. SpecGraph
+owns native scenario semantics under RFC 0223. SpecSpace owns API delivery
+and rendering. See the [proposal and pilot checks](../docs/SPEC_NODE_SCENARIOS_PRD.md).
+
 ## Current Focus
 
 End-to-end UI-started product idea flow:
@@ -499,7 +511,7 @@ operation in production as part of this SpecSpace PR.
 - Backend-managed promotion execution dry-run. After a ready promotion request
   exists, SpecSpace can expose an opt-in backend endpoint that calls the
   allowlisted Platform `product-candidate-promotion execute --dry-run
-  --open-review-dry-run` operation and writes product/Git Service execution
+--open-review-dry-run` operation and writes product/Git Service execution
   reports. Browser authority remains request-only; this does not create
   worktrees, commits, PRs, read models, or mutate canonical specs/Ontology.
 - Backend-managed promotion review execution. After a promotion dry-run report
@@ -520,7 +532,7 @@ operation in production as part of this SpecSpace PR.
 - Backend-managed read-model publication. After review status reports a merged
   product promotion PR, SpecSpace can expose an opt-in backend endpoint that
   calls the allowlisted Platform `product-candidate-promotion
-  publish-read-model` operation and writes
+publish-read-model` operation and writes
   `product_candidate_promotion_read_model_publication_report.json`. Browser
   authority remains request-only; this only publishes the public read model and
   does not merge PRs, create Git artifacts, or mutate canonical specs/Ontology.
