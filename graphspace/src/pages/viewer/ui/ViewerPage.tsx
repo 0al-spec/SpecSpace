@@ -29,10 +29,7 @@ import type { SpecPMLifecycleBadge } from "@/entities/specpm-lifecycle";
 import { addSpecNodeToAgentContext } from "@/features/add-spec-to-agent-context";
 import { createMockAgentConversationRuntime } from "@/features/start-agent-conversation";
 import { useToneFilter, filterByTone } from "@/features/filter-by-tone";
-import {
-  useSpecSearch,
-  filterBySpecQuery,
-} from "@/features/search-by-spec";
+import { useSpecSearch, filterBySpecQuery } from "@/features/search-by-spec";
 import { useRunsWatchVersion } from "@/shared/api";
 import type { MetricsIndexEntry } from "@/shared/metrics-viewer-contract";
 import type { ProposalIndexEntry } from "@/shared/proposal-viewer-contract";
@@ -44,10 +41,7 @@ import {
   ImplementationWorkPanel,
   useImplementationWorkIndex,
 } from "@/widgets/implementation-work-panel";
-import {
-  ProposalTracePanel,
-  useProposalSpecTraceIndex,
-} from "@/widgets/proposal-trace";
+import { ProposalTracePanel, useProposalSpecTraceIndex } from "@/widgets/proposal-trace";
 import {
   SpecGraphCanvas,
   buildSpecGraphCanvasOverlays,
@@ -106,11 +100,7 @@ import { ProposalViewerPanel } from "./ProposalViewerPanel";
 import { RecentActivitySurface } from "./RecentActivitySurface";
 import { SpecPMRegistryPanel } from "./SpecPMRegistryPanel";
 import { UtilityPanelHeader } from "./UtilityPanelHeader";
-import {
-  SelectionHistoryButtons,
-  ViewerChrome,
-  type ViewerUtilityPanelId,
-} from "./ViewerChrome";
+import { SelectionHistoryButtons, ViewerChrome, type ViewerUtilityPanelId } from "./ViewerChrome";
 import { useMetricsIndex } from "../model/use-metrics-index";
 import { useAgentSurfaces } from "../model/use-agent-surfaces";
 import { useArtifactCatalog } from "../model/use-artifact-catalog";
@@ -130,10 +120,10 @@ import { useSpecPMRegistrySummary } from "../model/use-specpm-registry-summary";
 import { proposalTraceEntriesForPanel } from "../model/proposal-trace-entries";
 import {
   SPECGRAPH_BOOTSTRAP_WORKSPACE,
-  SPECSPACE_WORKSPACES,
   workspaceApiUrl,
   type SpecSpaceWorkspace,
 } from "../model/workspace-route";
+import { useWorkspaceLauncherItems } from "../model/use-workspace-launcher-items";
 import type { MetricsViewerContextFilter } from "../model/metrics-filters";
 import type { ProposalViewerContextFilter } from "../model/proposal-filters";
 import styles from "./ViewerPage.module.css";
@@ -151,19 +141,12 @@ const WORKSPACE_LANE_LABELS: Record<SpecSpaceWorkspace["workflowLane"], string> 
   product_idea_to_spec: "Product idea-to-spec",
 };
 
-const WORKSPACE_ROLE_LABELS: Record<
-  SpecSpaceWorkspace["targetRepositoryRole"],
-  string
-> = {
+const WORKSPACE_ROLE_LABELS: Record<SpecSpaceWorkspace["targetRepositoryRole"], string> = {
   specgraph_bootstrap: "SpecGraph bootstrap",
   product_spec_workspace: "Product spec workspace",
 };
 
-const RESERVED_WORKSPACE_SLUGS = new Set([
-  "bootstrap",
-  "specgraph",
-  "specgraph-bootstrap",
-]);
+const RESERVED_WORKSPACE_SLUGS = new Set(["bootstrap", "specgraph", "specgraph-bootstrap"]);
 
 function productWorkspaceSlugFromInput(value: string): string | null {
   const slug = value
@@ -182,9 +165,7 @@ function productWorkspaceSlugFromInput(value: string): string | null {
   return slug;
 }
 
-function workspaceCreationSaveErrorMessage(
-  error: ProductWorkspaceCreationRequestError,
-): string {
+function workspaceCreationSaveErrorMessage(error: ProductWorkspaceCreationRequestError): string {
   const fallback =
     "Workspace request failed. Start the SpecSpace API backend with `make dev` or `make specspace-start`, then retry.";
   if (error.kind !== "http-error") return fallback;
@@ -210,24 +191,18 @@ function workspaceCreationSaveErrorMessage(
 
 export function ViewerPage({
   workspace = SPECGRAPH_BOOTSTRAP_WORKSPACE,
-}: ViewerPageProps) {
+}: Readonly<ViewerPageProps>) {
   const productWorkspace = workspace.surfaceMode === "product_idea_to_spec";
   const productDemoView =
     productWorkspace &&
     typeof window !== "undefined" &&
     new URLSearchParams(window.location.search).get("view") === "demo";
-  const workspaceSwitcherItems = useMemo(() => {
-    if (SPECSPACE_WORKSPACES.some((item) => item.id === workspace.id)) {
-      return SPECSPACE_WORKSPACES;
-    }
-    return [...SPECSPACE_WORKSPACES, workspace];
-  }, [workspace]);
+  const workspaceSwitcherItems = useWorkspaceLauncherItems(workspace);
   const [workspaceSelectRoute, setWorkspaceSelectRoute] = useState(workspace.route);
   const [sidebarOpen, setSidebarOpen] = useState(productWorkspace);
-  const [activeUtilityPanel, setActiveUtilityPanel] =
-    useState<ViewerUtilityPanelId | null>(
-      productWorkspace ? "idea-to-spec" : null,
-    );
+  const [activeUtilityPanel, setActiveUtilityPanel] = useState<ViewerUtilityPanelId | null>(
+    productWorkspace ? "idea-to-spec" : null,
+  );
   const [utilityPanelExpanded, setUtilityPanelExpanded] = useState(productWorkspace);
   const [proposalContextFilter, setProposalContextFilter] =
     useState<ProposalViewerContextFilter | null>(null);
@@ -236,26 +211,20 @@ export function ViewerPage({
   const [selectedSpecNodeId, setSelectedSpecNodeId] = useState<string | null>(null);
   const [selectedSpecEdgeId, setSelectedSpecEdgeId] = useState<string | null>(null);
   const [selectedSpec, setSelectedSpec] = useState<SpecInspectorSelection | null>(null);
-  const [specSelectionHistory, setSpecSelectionHistory] = useState(
-    createSpecSelectionHistory,
-  );
+  const [specSelectionHistory, setSpecSelectionHistory] = useState(createSpecSelectionHistory);
   const specSelectionHistoryRef = useRef(specSelectionHistory);
   const [canvasVisibleSpecNodeIds, setCanvasVisibleSpecNodeIds] =
     useState<ReadonlySet<string> | null>(null);
-  const [recentTimelineFilter, setRecentTimelineFilter] = useState(
-    DEFAULT_RECENT_TIMELINE_FILTER,
-  );
+  const [recentTimelineFilter, setRecentTimelineFilter] = useState(DEFAULT_RECENT_TIMELINE_FILTER);
   const [agentContextDraft, setAgentContextDraft] = useState(() =>
     createAgentContextDraft(new Date().toISOString()),
   );
   const [agentConversationPromptSeed, setAgentConversationPromptSeed] =
     useState<AgentConversationPromptSeed | null>(null);
-  const [ideaToSpecWorkspaceRefreshKey, setIdeaToSpecWorkspaceRefreshKey] =
-    useState(0);
+  const [ideaToSpecWorkspaceRefreshKey, setIdeaToSpecWorkspaceRefreshKey] = useState(0);
   const [newIdeaWorkspaceInput, setNewIdeaWorkspaceInput] = useState("");
   const [newIdeaWorkspaceRootIntent, setNewIdeaWorkspaceRootIntent] = useState("");
-  const [newIdeaWorkspaceWizardOpen, setNewIdeaWorkspaceWizardOpen] =
-    useState(false);
+  const [newIdeaWorkspaceWizardOpen, setNewIdeaWorkspaceWizardOpen] = useState(false);
   const newIdeaWorkspaceLauncherButtonRef = useRef<HTMLButtonElement | null>(null);
   const newIdeaWorkspaceWizardRef = useRef<HTMLFormElement | null>(null);
   const newIdeaWorkspaceFirstFieldRef = useRef<HTMLInputElement | null>(null);
@@ -264,8 +233,7 @@ export function ViewerPage({
     () => productWorkspaceSlugFromInput(newIdeaWorkspaceInput),
     [newIdeaWorkspaceInput],
   );
-  const newIdeaWorkspaceRoute =
-    newIdeaWorkspaceSlug !== null ? `/${newIdeaWorkspaceSlug}` : null;
+  const newIdeaWorkspaceRoute = newIdeaWorkspaceSlug !== null ? `/${newIdeaWorkspaceSlug}` : null;
   const agentConversationRuntime = useMemo(
     () => createMockAgentConversationRuntime({ id_prefix: "specspace-local" }),
     [],
@@ -282,38 +250,23 @@ export function ViewerPage({
       specMarkdown: workspaceApiUrl("/api/v1/spec-markdown", workspace),
       specMarkdownCompile: workspaceApiUrl("/api/v1/spec-markdown/compile", workspace),
       specActivity: workspaceApiUrl("/api/v1/spec-activity", workspace),
-      implementationWork: workspaceApiUrl(
-        "/api/v1/implementation-work-index",
-        workspace,
-      ),
+      implementationWork: workspaceApiUrl("/api/v1/implementation-work-index", workspace),
       proposalTrace: workspaceApiUrl("/api/v1/proposal-spec-trace-index", workspace),
       proposals: workspaceApiUrl("/api/v1/proposals", workspace),
       metrics: workspaceApiUrl("/api/v1/metrics", workspace),
       agentSurfaces: workspaceApiUrl("/api/v1/agent-surfaces", workspace),
-      ideaToSpecWorkspace: workspaceApiUrl(
-        "/api/v1/idea-to-spec-workspace",
-        workspace,
-      ),
-      ideaToSpecRepairDrafts: workspaceApiUrl(
-        "/api/v1/idea-to-spec-repair-drafts",
-        workspace,
-      ),
+      ideaToSpecWorkspace: workspaceApiUrl("/api/v1/idea-to-spec-workspace", workspace),
+      ideaToSpecRepairDrafts: workspaceApiUrl("/api/v1/idea-to-spec-repair-drafts", workspace),
       ideaToSpecIntakeClarificationAnswers: workspaceApiUrl(
         "/api/v1/idea-to-spec-intake-clarification-answers",
         workspace,
       ),
-      realIdeaEntryRequests: workspaceApiUrl(
-        "/api/v1/real-idea-entry-requests",
-        workspace,
-      ),
+      realIdeaEntryRequests: workspaceApiUrl("/api/v1/real-idea-entry-requests", workspace),
       realIdeaIntakeExecutionRequests: workspaceApiUrl(
         "/api/v1/real-idea-intake-execution-requests",
         workspace,
       ),
-      realIdeaIntakeExecute: workspaceApiUrl(
-        "/api/v1/real-idea-intake/execute",
-        workspace,
-      ),
+      realIdeaIntakeExecute: workspaceApiUrl("/api/v1/real-idea-intake/execute", workspace),
       realIdeaAnswerContinuationExecutionRequests: workspaceApiUrl(
         "/api/v1/real-idea-answer-continuation-execution-requests",
         workspace,
@@ -388,14 +341,8 @@ export function ViewerPage({
       ),
       ontologyWorkbench: workspaceApiUrl("/api/v1/ontology-workbench", workspace),
       practicalOntology: workspaceApiUrl("/api/v1/practical-ontology", workspace),
-      ontologyReviewDashboard: workspaceApiUrl(
-        "/api/v1/ontology-review-dashboard",
-        workspace,
-      ),
-      ontologyComplianceReview: workspaceApiUrl(
-        "/api/v1/ontology-compliance-review",
-        workspace,
-      ),
+      ontologyReviewDashboard: workspaceApiUrl("/api/v1/ontology-review-dashboard", workspace),
+      ontologyComplianceReview: workspaceApiUrl("/api/v1/ontology-compliance-review", workspace),
       ontologyOwnerDecisionReview: workspaceApiUrl(
         "/api/v1/ontology-owner-decision-review",
         workspace,
@@ -439,8 +386,7 @@ export function ViewerPage({
     writeUrl: "/api/v1/product-workspace-creation-requests",
     refreshKey: runsWatchVersion,
   });
-  const clearWorkspaceCreationSaveError =
-    productWorkspaceCreationRequests.clearSaveError;
+  const clearWorkspaceCreationSaveError = productWorkspaceCreationRequests.clearSaveError;
   const closeNewWorkspaceWizard = useCallback(() => {
     if (productWorkspaceCreationRequests.pending) return;
     clearWorkspaceCreationSaveError();
@@ -535,9 +481,7 @@ export function ViewerPage({
   const deploymentStatus = describeDeploymentStatus(uiDeploymentInfo, apiDeploymentState);
   const operatorReturnPath = `${window.location.pathname}${window.location.search}${window.location.hash}`;
   const hyperpromptCompileCapability =
-    capabilitiesState.kind === "ok"
-      ? capabilitiesState.data.diagnostics.hyperpromptCompile
-      : null;
+    capabilitiesState.kind === "ok" ? capabilitiesState.data.diagnostics.hyperpromptCompile : null;
 
   const feedStatus = describeLive(feedState, {
     items: "events",
@@ -555,20 +499,16 @@ export function ViewerPage({
     emptyLive: "No proposal trace entries yet",
   });
 
-  const liveEntries =
-    feedState.kind === "ok" ? feedState.data.entries : SAMPLE_ENTRIES;
+  const liveEntries = feedState.kind === "ok" ? feedState.data.entries : SAMPLE_ENTRIES;
   const promptOverlaySummary =
     feedState.kind === "ok" ? feedState.data.viewer_projection.prompt_overlay : undefined;
-  const liveWorkItems =
-    workState.kind === "ok" ? workState.data.entries : SAMPLE_WORK_ITEMS;
-  const liveProposalTraceIndex =
-    proposalTraceState.kind === "ok" ? proposalTraceState.data : null;
+  const liveWorkItems = workState.kind === "ok" ? workState.data.entries : SAMPLE_WORK_ITEMS;
+  const liveProposalTraceIndex = proposalTraceState.kind === "ok" ? proposalTraceState.data : null;
   const liveProposalTraceEntries = proposalTraceEntriesForPanel(
     proposalTraceState,
     SAMPLE_PROPOSAL_TRACES,
   );
-  const sourceDelta =
-    workState.kind === "ok" ? workState.data.source_delta_snapshot : null;
+  const sourceDelta = workState.kind === "ok" ? workState.data.source_delta_snapshot : null;
   const sourceDeltaDescription = describeSourceDeltaSnapshot(sourceDelta);
   const workEmptyDetail =
     workState.kind === "ok"
@@ -685,10 +625,7 @@ export function ViewerPage({
   // Tone filter is local UI state — lifted from inside the panel because the
   // chip bar lives above the panel header. Empty selection = no filter.
   const toneFilter = useToneFilter();
-  const filteredEntries = filterByTone(
-    timelineFilteredEntries.entries,
-    toneFilter.selected,
-  );
+  const filteredEntries = filterByTone(timelineFilteredEntries.entries, toneFilter.selected);
 
   const feedCaption =
     feedState.kind === "ok"
@@ -701,13 +638,11 @@ export function ViewerPage({
       ? "No events match that spec search"
       : timelineFilterActive && timelineFilteredEntries.entries.length === 0
         ? "No events match the current timeline filter"
-      : toneFilter.hasAny && filteredEntries.length === 0
-        ? "No events match the current filter"
-        : feedStatus.emptyMessage;
+        : toneFilter.hasAny && filteredEntries.length === 0
+          ? "No events match the current filter"
+          : feedStatus.emptyMessage;
   const workCaption =
-    workState.kind === "ok"
-      ? `${liveWorkItems.length} items · live`
-      : workStatus.caption;
+    workState.kind === "ok" ? `${liveWorkItems.length} items · live` : workStatus.caption;
   const proposalTraceCaption =
     proposalTraceState.kind === "ok"
       ? `${proposalTraceState.data.entry_count} entries · live`
@@ -760,9 +695,7 @@ export function ViewerPage({
       ? `${artifactCatalogState.data.summary.artifactCount} files · ${artifactCatalogState.data.summary.ontologyArtifactCount} ontology`
       : `runs tick ${runsWatchVersion}`;
   const lifecycleBadgesByNode: ReadonlyMap<string, SpecPMLifecycleBadge> | undefined =
-    specpmLifecycleState.kind === "ok"
-      ? specpmLifecycleState.badgesByNode
-      : undefined;
+    specpmLifecycleState.kind === "ok" ? specpmLifecycleState.badgesByNode : undefined;
   const resolveSpecRef = useMemo(
     () => createSpecNodeRefResolver(specGraphState.data.graph.nodes),
     [specGraphState.data.graph.nodes],
@@ -777,14 +710,16 @@ export function ViewerPage({
   const selectedGraphNode = useMemo(
     () =>
       selectedSpecNodeId
-        ? (specGraphState.data.graph.nodes.find((node) => node.node_id === selectedSpecNodeId) ?? null)
+        ? (specGraphState.data.graph.nodes.find((node) => node.node_id === selectedSpecNodeId) ??
+          null)
         : null,
     [selectedSpecNodeId, specGraphState.data.graph.nodes],
   );
   const selectedGraphEdge = useMemo(
     () =>
       selectedSpecEdgeId
-        ? (specGraphState.data.graph.edges.find((edge) => edge.edge_id === selectedSpecEdgeId) ?? null)
+        ? (specGraphState.data.graph.edges.find((edge) => edge.edge_id === selectedSpecEdgeId) ??
+          null)
         : null,
     [selectedSpecEdgeId, specGraphState.data.graph.edges],
   );
@@ -883,12 +818,9 @@ export function ViewerPage({
     }
     setSelectedSpecEdgeId(edgeId);
   }, []);
-  const openCanvasOverlayPanel = useCallback(
-    (kind: SpecGraphCanvasOverlayKind) => {
-      setActiveUtilityPanel(kind === "proposal" ? "proposals" : "metrics");
-    },
-    [],
-  );
+  const openCanvasOverlayPanel = useCallback((kind: SpecGraphCanvasOverlayKind) => {
+    setActiveUtilityPanel(kind === "proposal" ? "proposals" : "metrics");
+  }, []);
   const openNodeOverlayPanel = useCallback(
     (kind: SpecGraphCanvasOverlayKind, nodeId: string) => {
       selectSpecNodeId(nodeId);
@@ -941,9 +873,7 @@ export function ViewerPage({
   };
   const addSelectedSpecToAgentContext = () => {
     if (!selectedGraphNode) return;
-    setAgentContextDraft((draft) =>
-      addSpecNodeToAgentContext(draft, selectedGraphNode),
-    );
+    setAgentContextDraft((draft) => addSpecNodeToAgentContext(draft, selectedGraphNode));
   };
   const addSelectedEdgeToAgentContext = () => {
     if (!selectedGraphEdge) return;
@@ -977,14 +907,10 @@ export function ViewerPage({
     setAgentContextDraft((draft) => clearAgentContextItems(draft));
   };
   const addProposalToAgentContext = (entry: ProposalIndexEntry) => {
-    setAgentContextDraft((draft) =>
-      addAgentContextItem(draft, createProposalContextItem(entry)),
-    );
+    setAgentContextDraft((draft) => addAgentContextItem(draft, createProposalContextItem(entry)));
   };
   const addMetricToAgentContext = (entry: MetricsIndexEntry) => {
-    setAgentContextDraft((draft) =>
-      addAgentContextItem(draft, createMetricContextItem(entry)),
-    );
+    setAgentContextDraft((draft) => addAgentContextItem(draft, createMetricContextItem(entry)));
   };
   const addSpecMarkdownToAgentContext = (source: SpecMarkdownContextSource) => {
     setAgentContextDraft((draft) =>
@@ -1067,59 +993,51 @@ export function ViewerPage({
   })();
   const ideaToSpecPanel = (
     <>
-    {productWorkspace && <CanonicalDecisionsPanel url={workspaceApiUrls.canonicalDecisions} artifactContentUrl={workspaceApiUrls.artifactContent} refreshKey={runsWatchVersion} />}
-    <IdeaToSpecWorkspacePanel
-      state={ideaToSpecWorkspaceState}
-      repairDraftsUrl={workspaceApiUrls.ideaToSpecRepairDrafts}
-      intakeClarificationAnswersUrl={
-        workspaceApiUrls.ideaToSpecIntakeClarificationAnswers
-      }
-      realIdeaEntryRequestsUrl={workspaceApiUrls.realIdeaEntryRequests}
-      realIdeaIntakeExecutionRequestsUrl={
-        workspaceApiUrls.realIdeaIntakeExecutionRequests
-      }
-      realIdeaIntakeExecuteUrl={workspaceApiUrls.realIdeaIntakeExecute}
-      realIdeaAnswerContinuationExecutionRequestsUrl={
-        workspaceApiUrls.realIdeaAnswerContinuationExecutionRequests
-      }
-      realIdeaAnswerContinuationExecuteUrl={
-        workspaceApiUrls.realIdeaAnswerContinuationExecute
-      }
-      repairRerunRequestsUrl={workspaceApiUrls.ideaToSpecRepairRerunRequests}
-      repairRerunRequestGateExecuteUrl={
-        workspaceApiUrls.ideaToSpecRepairRerunRequestGateExecute
-      }
-      repairRerunExecuteUrl={workspaceApiUrls.ideaToSpecRepairRerunExecute}
-      repairRerunPublishUrl={workspaceApiUrls.ideaToSpecRepairRerunPublish}
-      candidateApprovalIntentsUrl={workspaceApiUrls.ideaToSpecCandidateApprovalIntents}
-      candidateApprovalExecuteUrl={workspaceApiUrls.ideaToSpecCandidateApprovalExecute}
-      promotionRequestExecuteUrl={workspaceApiUrls.ideaToSpecPromotionRequestExecute}
-      promotionExecuteUrl={workspaceApiUrls.ideaToSpecPromotionExecute}
-      promotionReviewExecuteUrl={workspaceApiUrls.ideaToSpecPromotionReviewExecute}
-      promotionReviewConfirmationUrl={
-        workspaceApiUrls.ideaToSpecPromotionReviewConfirmation
-      }
-      reviewStatusExecuteUrl={workspaceApiUrls.ideaToSpecReviewStatusExecute}
-      readModelPublicationExecuteUrl={
-        workspaceApiUrls.ideaToSpecReadModelPublicationExecute
-      }
-      projectLocalOntologyReviewDecisionsUrl={
-        workspaceApiUrls.projectLocalOntologyReviewDecisions
-      }
-      productWorkspaceInitializationExecuteUrl={
-        workspaceApiUrls.productWorkspaceInitializationExecute
-      }
-      productWorkspaceInitializationPrepareUrl={
-        workspaceApiUrls.productWorkspaceInitializationPrepare
-      }
-      artifactContentUrl={workspaceApiUrls.artifactContent}
-      artifactContentRefreshKey={runsWatchVersion}
-      repairRerunRequestsRefreshKey={runsWatchVersion}
-      onWorkspaceRefreshRequest={() =>
-        setIdeaToSpecWorkspaceRefreshKey((current) => current + 1)
-      }
-      demoView={productDemoView}
-    />
+      {productWorkspace && (
+        <CanonicalDecisionsPanel
+          url={workspaceApiUrls.canonicalDecisions}
+          artifactContentUrl={workspaceApiUrls.artifactContent}
+          refreshKey={runsWatchVersion}
+        />
+      )}
+      <IdeaToSpecWorkspacePanel
+        state={ideaToSpecWorkspaceState}
+        repairDraftsUrl={workspaceApiUrls.ideaToSpecRepairDrafts}
+        intakeClarificationAnswersUrl={workspaceApiUrls.ideaToSpecIntakeClarificationAnswers}
+        realIdeaEntryRequestsUrl={workspaceApiUrls.realIdeaEntryRequests}
+        realIdeaIntakeExecutionRequestsUrl={workspaceApiUrls.realIdeaIntakeExecutionRequests}
+        realIdeaIntakeExecuteUrl={workspaceApiUrls.realIdeaIntakeExecute}
+        realIdeaAnswerContinuationExecutionRequestsUrl={
+          workspaceApiUrls.realIdeaAnswerContinuationExecutionRequests
+        }
+        realIdeaAnswerContinuationExecuteUrl={workspaceApiUrls.realIdeaAnswerContinuationExecute}
+        repairRerunRequestsUrl={workspaceApiUrls.ideaToSpecRepairRerunRequests}
+        repairRerunRequestGateExecuteUrl={workspaceApiUrls.ideaToSpecRepairRerunRequestGateExecute}
+        repairRerunExecuteUrl={workspaceApiUrls.ideaToSpecRepairRerunExecute}
+        repairRerunPublishUrl={workspaceApiUrls.ideaToSpecRepairRerunPublish}
+        candidateApprovalIntentsUrl={workspaceApiUrls.ideaToSpecCandidateApprovalIntents}
+        candidateApprovalExecuteUrl={workspaceApiUrls.ideaToSpecCandidateApprovalExecute}
+        promotionRequestExecuteUrl={workspaceApiUrls.ideaToSpecPromotionRequestExecute}
+        promotionExecuteUrl={workspaceApiUrls.ideaToSpecPromotionExecute}
+        promotionReviewExecuteUrl={workspaceApiUrls.ideaToSpecPromotionReviewExecute}
+        promotionReviewConfirmationUrl={workspaceApiUrls.ideaToSpecPromotionReviewConfirmation}
+        reviewStatusExecuteUrl={workspaceApiUrls.ideaToSpecReviewStatusExecute}
+        readModelPublicationExecuteUrl={workspaceApiUrls.ideaToSpecReadModelPublicationExecute}
+        projectLocalOntologyReviewDecisionsUrl={
+          workspaceApiUrls.projectLocalOntologyReviewDecisions
+        }
+        productWorkspaceInitializationExecuteUrl={
+          workspaceApiUrls.productWorkspaceInitializationExecute
+        }
+        productWorkspaceInitializationPrepareUrl={
+          workspaceApiUrls.productWorkspaceInitializationPrepare
+        }
+        artifactContentUrl={workspaceApiUrls.artifactContent}
+        artifactContentRefreshKey={runsWatchVersion}
+        repairRerunRequestsRefreshKey={runsWatchVersion}
+        onWorkspaceRefreshRequest={() => setIdeaToSpecWorkspaceRefreshKey((current) => current + 1)}
+        demoView={productDemoView}
+      />
     </>
   );
 
@@ -1147,9 +1065,7 @@ export function ViewerPage({
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.isComposing) return;
       if (utilityPanelExpanded && event.key === "Escape") {
-        const nestedModalDialog = document.querySelector(
-          '[role="dialog"][aria-modal="true"]',
-        );
+        const nestedModalDialog = document.querySelector('[role="dialog"][aria-modal="true"]');
         if (nestedModalDialog) return;
         event.preventDefault();
         setUtilityPanelExpanded(false);
@@ -1186,10 +1102,7 @@ export function ViewerPage({
     <div className={styles.root}>
       <SpecGraphCanvas
         state={specGraphState}
-        className={[
-          styles.canvasLayer,
-          sidebarOpen ? styles.canvasLayerWithSidebar : "",
-        ]
+        className={[styles.canvasLayer, sidebarOpen ? styles.canvasLayerWithSidebar : ""]
           .filter(Boolean)
           .join(" ")}
         selectedNodeId={selectedSpecNodeId}
@@ -1231,10 +1144,7 @@ export function ViewerPage({
 
           <section className={styles.workspaceLauncher} aria-label="Workspace launcher">
             <div className={styles.workspaceLauncherHeader}>
-              <label
-                className={styles.workspaceLauncherLabel}
-                htmlFor="workspace-route-select"
-              >
+              <label className={styles.workspaceLauncherLabel} htmlFor="workspace-route-select">
                 Workspaces
               </label>
               <button
@@ -1284,11 +1194,7 @@ export function ViewerPage({
             <span>{workspaceRoleLabel}</span>
           </div>
 
-          <PanelBtnRow
-            className={styles.sidebarDock}
-            role="toolbar"
-            aria-label="Utility panels"
-          >
+          <PanelBtnRow className={styles.sidebarDock} role="toolbar" aria-label="Utility panels">
             {!productWorkspace ? (
               <>
                 <PanelBtn
@@ -1327,9 +1233,7 @@ export function ViewerPage({
                   aria-label="Open Metrics viewer"
                   active={activeUtilityPanel === "metrics"}
                   badge={
-                    metricsIndexState.kind === "ok"
-                      ? metricsIndexState.data.entry_count
-                      : undefined
+                    metricsIndexState.kind === "ok" ? metricsIndexState.data.entry_count : undefined
                   }
                   onClick={() => toggleUtilityPanel("metrics")}
                 >
@@ -1532,10 +1436,7 @@ export function ViewerPage({
             <header className={styles.newWorkspaceWizardHeader}>
               <div>
                 <p className={styles.newWorkspaceWizardKicker}>Product workspace</p>
-                <h2
-                  id="new-workspace-wizard-title"
-                  className={styles.newWorkspaceWizardTitle}
-                >
+                <h2 id="new-workspace-wizard-title" className={styles.newWorkspaceWizardTitle}>
                   New workspace
                 </h2>
               </div>
@@ -1568,10 +1469,7 @@ export function ViewerPage({
                   autoComplete="off"
                   onChange={(event) => setNewIdeaWorkspaceInput(event.target.value)}
                 />
-                <p
-                  className={styles.newWorkspaceHint}
-                  data-testid="new-idea-workspace-route"
-                >
+                <p className={styles.newWorkspaceHint} data-testid="new-idea-workspace-route">
                   {newIdeaWorkspaceRoute !== null
                     ? newIdeaWorkspaceRoute
                     : newIdeaWorkspaceInput.trim()
@@ -1593,25 +1491,20 @@ export function ViewerPage({
                   className={styles.newWorkspaceTextarea}
                   value={newIdeaWorkspaceRootIntent}
                   placeholder="Describe the product idea or context."
-                  onChange={(event) =>
-                    setNewIdeaWorkspaceRootIntent(event.target.value)
-                  }
+                  onChange={(event) => setNewIdeaWorkspaceRootIntent(event.target.value)}
                 />
                 <p className={styles.newWorkspaceHint}>
-                  Stored as operator-owned request context; raw product work still
-                  enters the idea-to-spec intake after initialization.
+                  Stored as operator-owned request context; raw product work still enters the
+                  idea-to-spec intake after initialization.
                 </p>
               </section>
 
               <section className={styles.newWorkspaceWizardStep}>
                 <span className={styles.newWorkspaceStepIndex}>3</span>
-                <h3 className={styles.newWorkspaceWizardStepTitle}>
-                  Creation boundary
-                </h3>
+                <h3 className={styles.newWorkspaceWizardStepTitle}>Creation boundary</h3>
                 <p className={styles.newWorkspaceWizardCopy}>
-                  SpecSpace records a workspace creation request. Platform owns
-                  controlled initialization, and SpecGraph/Git/Ontology are not
-                  mutated from the browser.
+                  SpecSpace records a workspace creation request. Platform owns controlled
+                  initialization, and SpecGraph/Git/Ontology are not mutated from the browser.
                 </p>
                 <dl className={styles.newWorkspaceBoundaryList}>
                   <div>
@@ -1632,9 +1525,7 @@ export function ViewerPage({
 
             {productWorkspaceCreationRequests.saveError ? (
               <p className={styles.newWorkspaceError}>
-                {workspaceCreationSaveErrorMessage(
-                  productWorkspaceCreationRequests.saveError,
-                )}
+                {workspaceCreationSaveErrorMessage(productWorkspaceCreationRequests.saveError)}
               </p>
             ) : null}
 
@@ -1650,10 +1541,7 @@ export function ViewerPage({
               <button
                 className={styles.newWorkspacePrimaryButton}
                 type="submit"
-                disabled={
-                  !newIdeaWorkspaceInput.trim() ||
-                  productWorkspaceCreationRequests.pending
-                }
+                disabled={!newIdeaWorkspaceInput.trim() || productWorkspaceCreationRequests.pending}
               >
                 {productWorkspaceCreationRequests.pending
                   ? "Creating request"
@@ -1779,9 +1667,7 @@ export function ViewerPage({
             <AgentSurfacesPanel state={agentSurfacesState} />
           ) : null}
 
-          {activeUtilityPanel === "idea-to-spec" ? (
-            ideaToSpecPanel
-          ) : null}
+          {activeUtilityPanel === "idea-to-spec" ? ideaToSpecPanel : null}
 
           {activeUtilityPanel === "ontology-workbench" ? (
             <OntologyWorkbenchPanel state={ontologyWorkbenchState} workspaceId={workspace.id} />
@@ -1900,10 +1786,7 @@ export function ViewerPage({
   );
 }
 
-function edgeContextSource(
-  edge: SpecEdge,
-  nodesById: ReadonlyMap<string, { title: string }>,
-) {
+function edgeContextSource(edge: SpecEdge, nodesById: ReadonlyMap<string, { title: string }>) {
   return {
     ...edge,
     source_title: nodesById.get(edge.source_id)?.title ?? null,
@@ -1932,10 +1815,7 @@ function isTextEntryTarget(target: EventTarget | null) {
   return tagName === "input" || tagName === "select" || tagName === "textarea";
 }
 
-function stringSetsEqual(
-  left: ReadonlySet<string> | null,
-  right: ReadonlySet<string>,
-) {
+function stringSetsEqual(left: ReadonlySet<string> | null, right: ReadonlySet<string>) {
   if (!left || left.size !== right.size) return false;
   for (const value of left) {
     if (!right.has(value)) return false;
