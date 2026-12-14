@@ -1,14 +1,14 @@
 {
   "artifact_kind": "specspace_static_quality_metrics",
   "schema_version": 1,
-  "source_revision": "11ba73c0482a589a01ae1a66d00ec21a3022a539",
-  "workflow_run_id": "48562261400",
+  "source_revision": "9dbed3c5208709cab800a57dc71907dde793f3d0",
+  "workflow_run_id": "49243872568",
   "profile_digest": "c8a0e542e277c67bbbb4a56b1507a94a777dafec06a728e0f04225d87ca3c1e9",
-  "report_sha256": "151f8680164dcfdcfc68b7acf328c6bf0febea6f3c3dc3ca03ec55532c318489",
+  "report_sha256": "12b1501a325365c147a3244c764adbe34f7c39ea4725c1208c7e1a71ad0e797a",
   "findings": {
     "ruff": 282,
     "basedpyright": 389,
-    "eslint": 2033,
+    "eslint": 2032,
     "bandit": 227
   }
 }
