@@ -3,6 +3,7 @@ import type { UseProposalTraceState } from "@/widgets/proposal-trace";
 import type { UseRecentChangesState } from "@/widgets/recent-changes-panel";
 import { Panel } from "@/shared/ui/panel";
 import { PanelBtn, PanelBtnRow } from "@/shared/ui/panel-btn";
+import { OperatorAccessNotice } from "@/widgets/operator-access-notice";
 import { Overlay } from "@/shared/ui/overlay";
 import styles from "./ViewerPage.module.css";
 
@@ -61,17 +62,7 @@ export function ViewerChrome({ controls, status }: Props) {
     <>
       {status.operatorAccess.required ? (
         <Overlay anchor="top-right" className={styles.operatorAccessOverlay}>
-          <Panel tone="muted" padding="sm">
-            <div className={styles.operatorAccessNotice}>
-              <span>
-                <strong>Operator access required</strong>
-                <small>Authenticate to open private workspace state and managed actions.</small>
-              </span>
-              <a className={styles.operatorAccessButton} href={status.operatorAccess.href}>
-                Authenticate operator
-              </a>
-            </div>
-          </Panel>
+          <OperatorAccessNotice href={status.operatorAccess.href} />
         </Overlay>
       ) : null}
 

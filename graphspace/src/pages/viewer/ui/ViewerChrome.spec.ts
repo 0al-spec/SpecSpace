@@ -32,15 +32,18 @@ const baseProps = {
 
 describe("ViewerChrome operator access", () => {
   it("offers the backend Basic Auth entry without rendering a password field", () => {
-    const markup = renderToStaticMarkup(createElement(ViewerChrome, {
-      ...baseProps,
-      status: {
-        ...baseProps.status,
-        operatorAccess: { ...baseProps.status.operatorAccess, required: true },
-      },
-    }));
+    const markup = renderToStaticMarkup(
+      createElement(ViewerChrome, {
+        ...baseProps,
+        status: {
+          ...baseProps.status,
+          operatorAccess: { ...baseProps.status.operatorAccess, required: true },
+        },
+      }),
+    );
 
     expect(markup).toContain("Authenticate operator");
+    expect(markup).toContain('aria-label="Dismiss operator access notice"');
     expect(markup).toContain("/api/v1/operator-session?return_to=%2Fworkspace");
     expect(markup).not.toContain('type="password"');
   });

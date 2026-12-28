@@ -6,6 +6,7 @@ import {
   OntologyMembershipFixture,
   OntologyFoundationInspectorFixture,
 } from "@/widgets/ontology-explorer";
+import { OperatorAccessNotice } from "@/widgets/operator-access-notice";
 import { Panel } from "@/shared/ui/panel";
 import { PanelBtn } from "@/shared/ui/panel-btn";
 import styles from "./UiCatalogPage.module.css";
@@ -256,6 +257,11 @@ export function UiCatalogPage() {
                 </PanelBtn>
               </div>
             </div>
+          </section>
+
+          <section className={styles.section} id="operator-access-notice">
+            <h2 className={styles.sectionTitle}>Operator access notice</h2>
+            <OperatorAccessNotice href="/api/v1/operator-session?return_to=%2Fworkspace" />
           </section>
 
           <section className={styles.section} id="canonical-decisions">
