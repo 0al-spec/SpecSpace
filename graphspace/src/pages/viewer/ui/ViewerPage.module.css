@@ -557,10 +557,7 @@
 }
 
 .utilityRailWithInspector {
-  right: calc(
-    var(--viewer-panel-edge) + var(--viewer-inspector-width) +
-      var(--viewer-panel-gap)
-  );
+  right: calc(var(--viewer-panel-edge) + var(--viewer-inspector-width) + var(--viewer-panel-gap));
   width: var(--viewer-utility-with-inspector-width);
 }
 
@@ -871,10 +868,7 @@
 
 @media (min-width: 980px) {
   .operatorAccessOverlay {
-    right: calc(
-      var(--viewer-panel-edge) + var(--viewer-utility-width) +
-        var(--viewer-panel-gap)
-    );
+    right: calc(var(--viewer-panel-edge) + var(--viewer-utility-width) + var(--viewer-panel-gap));
   }
 }
 

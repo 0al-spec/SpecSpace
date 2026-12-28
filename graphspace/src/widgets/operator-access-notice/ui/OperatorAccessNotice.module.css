@@ -18,7 +18,7 @@
 }
 
 .close:focus-visible {
-  outline: 2px solid currentColor;
+  outline: 2px solid currentcolor;
   outline-offset: -4px;
 }
 
@@ -64,7 +64,7 @@
   background: var(--gs-panel);
 }
 
-@media (max-width: 620px) {
+@media (width <= 620px) {
   .operatorAccessNotice {
     align-items: stretch;
     flex-direction: column;
@@ -74,4 +74,3 @@
     text-align: center;
   }
 }
-
