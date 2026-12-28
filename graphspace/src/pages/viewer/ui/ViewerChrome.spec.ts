@@ -41,6 +41,7 @@ describe("ViewerChrome operator access", () => {
     }));
 
     expect(markup).toContain("Authenticate operator");
+    expect(markup).toContain('aria-label="Dismiss operator access notice"');
     expect(markup).toContain("/api/v1/operator-session?return_to=%2Fworkspace");
     expect(markup).not.toContain('type="password"');
   });
