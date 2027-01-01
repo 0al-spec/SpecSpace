@@ -52,6 +52,14 @@ its own error state and preserves the workspace and node binding. SpecGraph
 owns native scenario semantics under RFC 0223. SpecSpace owns API delivery
 and rendering. See the [proposal and pilot checks](../docs/SPEC_NODE_SCENARIOS_PRD.md).
 
+## Product lenses and runtime evidence
+
+Proposed · [Runtime inspector and product lenses](../docs/PRODUCT_GRAPH_LENSES_PRD.md).
+Start with synthetic catalog cases for the same selection across SIB, Runtime and Conformance.
+Check a workspace-only SIB result, a substituted consumer input and a missing journal.
+SpecGraph owns the scoped projection. SpecLink supplies the optional diagnostic link.
+Keep existing acceptance and scenario sections usable without either producer.
+
 ## Current Focus
 
 End-to-end UI-started product idea flow:
