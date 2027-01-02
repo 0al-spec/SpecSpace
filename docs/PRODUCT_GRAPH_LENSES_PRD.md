@@ -18,6 +18,30 @@ In SpecDraft sketch `speclink` at revision `334133eb294142dca5f7da234bcc1363`, t
 
 The [earlier viewer](../viewer/app/src/specLens.ts) already styles Health, Implementation and Evidence via [SpecLensMode](../viewer/app/src/types.ts). Preserve those meanings. The current [Graphspace inspector](../graphspace/src/widgets/spec-inspector/ui/SpecInspector.tsx) presents Acceptance, [Scenarios](SPEC_NODE_SCENARIOS_PRD.md) and Acceptance evidence. Authored examples, existing evidence badges and agent enforcement checks have their own sources. None establishes product usage.
 
+## Local M15 pilot
+
+The read-only inspector follows [SpecLink 0052](https://github.com/0al-spec/SpecLink/blob/3279a9a0637d50f0dbb1f3e3d24fe4b4ce3cfba8/.specgraph-workspace/specs/nodes/SPECLINK-SPEC-0052.yaml)
+at `/acceptance/0` across two builds and a rollback. [0061](https://github.com/0al-spec/SpecLink/blob/6410120683996709c126d11c5a16552777c83239/.specgraph-workspace/specs/nodes/SPECLINK-SPEC-0061.yaml)
+defines this exercise. The broader graph and toolbar changes below remain proposed.
+
+Follow the [SpecLink collection and inspection guide](https://github.com/0al-spec/SpecLink/blob/80be0e9385e41993bf68203cf7763a2371cf0281/Experiments/DeliveryLevels/Lenses.md).
+Use Vite development mode on localhost only. Set `SPECSPACE_LENSES_FILE` to
+the absolute path of the original regular `lenses.json` outside the checkout
+(up to 16 KiB, no links). Set `SPECSPACE_LENSES_SHA256` to the SHA-256 of
+those exact bytes as 64 lowercase hex digits. Restart Vite to change snapshots.
+A missing or mismatched node digest leaves the reading unavailable.
+
+Select `SPECLINK-SPEC-0052` and start at B1. **Intent** and **Implementation**
+connect the promise to the source. **Verification** checks the play argument.
+Compare **Delivery**, **Runtime** and **Outcome** to see how a passing 42 s
+argument test can coexist with a first frame at zero. Switch to A2 and
+compare its operation in **Sources and policy** with the same projection's
+agent reading. **Quality** leaves live SIB uncollected. A measured zero
+and an incompatible snapshot are separate catalog cases.
+
+The pilot adds no public endpoint or production UI. Findings remain
+`provider_reported`. Admission and production coverage stay `not_evaluated`.
+
 ## One graph, several questions
 
 Add one **Lens** selector with a default that preserves the current view. List only questions declared for the workspace and supported by the host. Keep **SIB**, **Runtime** and **Conformance** discoverable when declared but missing inputs, with an explanation. Adding a descriptor for an existing reader should require no new toolbar button or graph schema. Start with one active lens.

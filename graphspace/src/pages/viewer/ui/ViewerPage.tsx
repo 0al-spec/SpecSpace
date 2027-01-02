@@ -6,6 +6,7 @@ import {
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
+import { pilotProjection, pilotRequested } from "@/entities/player-rollout";
 import {
   addAgentContextItem,
   clearAgentContextItems,
@@ -187,6 +188,14 @@ function workspaceCreationSaveErrorMessage(error: ProductWorkspaceCreationReques
     );
   }
   return fallback;
+}
+
+function playerPilotFor(workspace: SpecSpaceWorkspace) {
+  return import.meta.env.SPECSPACE_PILOT_DEV &&
+    pilotRequested &&
+    workspace.id === SPECGRAPH_BOOTSTRAP_WORKSPACE.id
+    ? pilotProjection
+    : undefined;
 }
 
 export function ViewerPage({
@@ -1739,6 +1748,7 @@ export function ViewerPage({
         <SpecInspector
           className={styles.inspectorRail}
           selection={selectedSpec}
+          pilot={playerPilotFor(workspace)}
           specNodeDetailUrl={workspaceApiUrls.specNodes}
           specMarkdownUrl={workspaceApiUrls.specMarkdown}
           specMarkdownCompileUrl={workspaceApiUrls.specMarkdownCompile}

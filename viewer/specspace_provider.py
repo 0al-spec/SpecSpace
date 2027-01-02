@@ -1179,11 +1179,15 @@ class FileSpecGraphProvider:
             return unavailable
         assert self.spec_nodes_dir is not None
         nodes, _ = specgraph.load_spec_nodes(self.spec_nodes_dir, include_source_digest=True)
-        detail = specgraph.get_spec_node_detail(nodes, node_id)
+        matches = [raw for raw in nodes if raw.get("id") == node_id]
+        detail = specgraph.get_spec_node_detail(matches, node_id)
         if detail is None:
             return HTTPStatus.NOT_FOUND, {"error": f"Spec node '{node_id}' not found"}
         payload = {"api_version": SPECSPACE_API_VERSION, "node_id": node_id, "data": detail}
-        node = next(raw for raw in nodes if raw.get("id") == node_id)
+        node = matches[0]
+        # Keep first-match detail for duplicate IDs, but only bind an unambiguous source.
+        if len(matches) == 1:
+            payload["node_sha256"] = node["_source_sha256"]
         projection = _read_scenario_projection(self.spec_nodes_dir, node)
         if projection is not None:
             payload["scenario_projection"] = projection

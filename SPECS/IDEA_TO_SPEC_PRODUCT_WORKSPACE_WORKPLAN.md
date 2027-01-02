@@ -60,6 +60,9 @@ Check a workspace-only SIB result, a substituted consumer input and a missing jo
 SpecGraph owns the scoped projection. SpecLink supplies the optional diagnostic link.
 Keep existing acceptance and scenario sections usable without either producer.
 
+Local pilot · [M15 on SpecLink 0052](../docs/PRODUCT_GRAPH_LENSES_PRD.md#local-m15-pilot)
+exposes seven read-only inspector lenses for one criterion in localhost development only.
+
 ## Current Focus
 
 End-to-end UI-started product idea flow:

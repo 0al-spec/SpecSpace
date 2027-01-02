@@ -1,6 +1,7 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import path from "node:path";
+import { productLens } from "./scripts/local-product-lens";
 
 const apiPort = Number(process.env.SPECSPACE_API_PORT ?? process.env.API_PORT ?? 8001);
 
@@ -10,7 +11,7 @@ if (!Number.isInteger(apiPort) || apiPort < 1 || apiPort > 65535) {
 
 export default defineConfig({
   root: __dirname,
-  plugins: [react()],
+  plugins: [react(), productLens()],
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),

@@ -1,0 +1,18 @@
+.lensGallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 390px), 412px));
+  gap: var(--gs-space-8);
+  align-items: start;
+}
+
+.lensGallery > div {
+  min-width: 0;
+  padding: var(--gs-space-7);
+  background: var(--gs-panel);
+  border: 1px solid var(--gs-rule-soft);
+}
+
+.lensGallery h3 {
+  font-family: var(--gs-sans);
+  margin-bottom: var(--gs-space-4);
+}
