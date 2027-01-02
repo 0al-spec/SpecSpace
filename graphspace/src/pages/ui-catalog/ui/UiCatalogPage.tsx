@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { SpecGraphCanvas, SAMPLE_SPEC_GRAPH } from "@/widgets/spec-graph-canvas";
 import { SpecScenarios } from "@/widgets/spec-inspector";
 import type { SpecNodeScenarioProjection } from "@/shared/spec-graph-contract";
@@ -75,6 +76,10 @@ const scenarioFixtures: SpecNodeScenarioProjection[] = [
   },
 ];
 
+const ProductLensFixtures = import.meta.env.SPECSPACE_PILOT_DEV
+  ? lazy(() => import("./ProductLensFixtures"))
+  : null;
+
 const catalogSections = [
   {
     id: "spec-graph-layout",
@@ -83,6 +88,17 @@ const catalogSections = [
     href: "#spec-graph-layout",
     items: ["Layout presets"],
   },
+  ...(import.meta.env.SPECSPACE_PILOT_DEV
+    ? [
+        {
+          id: "product-lenses",
+          title: "Product lenses",
+          status: "active",
+          href: "#product-lenses",
+          items: ["Playback", "Quality"],
+        },
+      ]
+    : []),
   {
     id: "ontology-explorer",
     title: "Ontology Explorer",
@@ -165,6 +181,13 @@ export function UiCatalogPage() {
               />
             </div>
           </section>
+          {ProductLensFixtures && (
+            <section className={styles.section} id="product-lenses">
+              <Suspense fallback={null}>
+                <ProductLensFixtures />
+              </Suspense>
+            </section>
+          )}
           <section className={styles.section} id="ontology-explorer">
             <div className={styles.sectionHeader}>
               <h2 className={styles.sectionTitle}>Ontology Explorer</h2>

@@ -42,6 +42,7 @@
   - SpecSpace отображает только safe derived read-only projections из поддерживаемых SpecGraph artifact paths (`runs/*.json` и specs); новые artifact roots требуют отдельного provider contract;
   - не парсим raw supervisor/executor logs, private passport material, локальные prompt/config файлы или external RFC напрямую в UI;
   - canonical authority остаётся во внешних repos вроде `Feature Passport` и `Agent Passport`, а SpecSpace не заводит собственную authority model для vocabulary, capabilities или trust.
+- В [пилоте M15](docs/PRODUCT_GRAPH_LENSES_PRD.md#local-m15-pilot) сверяйте SHA-256 файла проекции отдельно от digest исходного YAML узла. При совпадении обоих проверьте раздельно результат теста аргумента, вход `play` и первый показанный кадр.
 - По состоянию и панелям:
   - отделяем canvas/инфраструктурные overlays/panels по ответственностям;
   - сохраняем предсказуемый layout и устойчивый fallback при ошибках live-загрузки.

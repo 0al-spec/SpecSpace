@@ -1,5 +1,14 @@
-import { useEffect, useRef, useState, type HTMLAttributes, type ReactNode } from "react";
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+  type HTMLAttributes,
+  type ReactNode,
+} from "react";
 import type { SpecMarkdownContextSource } from "@/entities/agent-workbench";
+import type { ProductProjection } from "@/entities/player-rollout";
 import { SpecNodeStatusBadge } from "@/entities/spec-node";
 import type { SpecNodeScenarioProjection } from "@/shared/spec-graph-contract";
 import { SpecIdText, type SpecRefResolver } from "@/shared/ui/spec-id-text";
@@ -21,6 +30,10 @@ import {
 import styles from "./SpecInspector.module.css";
 import { SpecScenarios } from "./SpecScenarios";
 
+const PilotReading = import.meta.env.SPECSPACE_PILOT_DEV
+  ? lazy(() => import("./PilotReading").then(({ PilotReading }) => ({ default: PilotReading })))
+  : null;
+
 type MarkdownExportState =
   | { kind: "idle" }
   | ({ kind: "loading" } & MarkdownExportRequest)
@@ -38,6 +51,7 @@ type MarkdownCompileState =
 
 type Props = Omit<HTMLAttributes<HTMLElement>, "children"> & {
   selection: SpecInspectorSelection;
+  pilot?: ProductProjection | null;
   specNodeDetailUrl?: string;
   specMarkdownUrl?: string;
   specMarkdownCompileUrl?: string;
@@ -51,6 +65,7 @@ type Props = Omit<HTMLAttributes<HTMLElement>, "children"> & {
 
 export function SpecInspector({
   selection,
+  pilot,
   specNodeDetailUrl,
   specMarkdownUrl,
   specMarkdownCompileUrl,
@@ -332,6 +347,15 @@ export function SpecInspector({
 
       <div className={styles.scroll}>
         <h2 className={styles.title}>{node.title}</h2>
+        {PilotReading && pilot !== undefined && detailState.kind !== "loading" && (
+          <Suspense fallback={null}>
+            <PilotReading
+              nodeId={node.node_id}
+              detail={detailState.kind === "ok" ? detailState.data : null}
+              projection={pilot}
+            />
+          </Suspense>
+        )}
         {model.detail?.objective ? (
           <p className={styles.objective}>
             {renderRichInlineText(model.detail.objective, resolveSpecRef, onSelectNodeId)}

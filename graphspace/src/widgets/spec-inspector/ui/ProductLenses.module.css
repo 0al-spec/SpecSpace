@@ -1,0 +1,215 @@
+.lenses {
+  margin-top: var(--gs-space-6);
+  container-type: inline-size;
+  min-width: 0;
+  background: var(--gs-panel);
+  border-top: 2px solid var(--gs-rule);
+  font-family: var(--gs-sans);
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--gs-ink);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.top,
+.scope,
+.outcome {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+
+.top,
+.signal dt,
+.sources dt {
+  font: 600 10px/1.4 var(--gs-mono);
+  text-transform: uppercase;
+  color: var(--gs-muted);
+}
+
+.top {
+  padding: var(--gs-space-4) 0;
+}
+
+.scope {
+  padding-bottom: var(--gs-space-5);
+  font-size: 12px;
+}
+
+.scope select {
+  margin-left: var(--gs-space-4);
+  padding: 5px 6px;
+  background: var(--gs-paper);
+  color: var(--gs-ink);
+  border: 1px solid var(--gs-rule-mid);
+  border-radius: 0;
+  font: 600 12px var(--gs-sans);
+}
+
+.scope span {
+  font: 11px var(--gs-mono);
+}
+
+.controls {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--gs-rule-soft);
+  border: 1px solid var(--gs-rule-soft);
+}
+
+.controls button {
+  grid-column: span 4;
+  min-height: 34px;
+  padding: 6px 4px;
+  border: 0;
+  font: 550 12px var(--gs-sans);
+  color: var(--gs-ink);
+  background: var(--gs-panel);
+  cursor: pointer;
+}
+
+.controls button:first-child {
+  grid-column: span 2;
+}
+
+.controls button:nth-child(3),
+.controls button:nth-child(4) {
+  grid-column: span 3;
+}
+
+.controls button:hover {
+  background: var(--gs-paper);
+}
+
+.controls button[aria-pressed="true"] {
+  color: var(--gs-panel);
+  background: var(--gs-ink);
+}
+
+.lenses :is(button, select, summary):focus-visible {
+  outline: 2px solid var(--gs-accent);
+  outline-offset: -2px;
+}
+
+.signal {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  margin: 0;
+  border-bottom: 1px solid var(--gs-rule-mid);
+  background: var(--gs-rule-soft);
+}
+
+.signal div {
+  padding: 10px;
+  background: var(--gs-paper);
+}
+
+.signal dd {
+  font-size: 20px;
+  font-weight: 650;
+  margin: 2px 0 0;
+  line-height: 1.2;
+}
+
+.lenses [data-state="violated"] {
+  color: var(--gs-danger);
+}
+
+.lenses [data-state="passed"],
+.lenses [data-state="matched"] {
+  color: var(--gs-ok);
+}
+
+.reading {
+  padding-block: var(--gs-space-7);
+}
+
+.reading h3 {
+  font: 650 16px/1.3 var(--gs-sans);
+}
+
+.lenses p {
+  margin: 0;
+}
+
+.reading p {
+  margin-top: var(--gs-space-3);
+}
+
+.lenses code {
+  font-size: 0.94em;
+}
+
+.outcome {
+  padding: var(--gs-space-4) 0;
+  border-block: 1px solid var(--gs-rule-mid);
+}
+
+.outcome span,
+.footer {
+  color: var(--gs-muted);
+  font-size: 12px;
+}
+
+.footer {
+  padding-top: var(--gs-space-4);
+}
+
+.footer p + p {
+  margin-top: var(--gs-space-2);
+}
+
+.sources summary {
+  width: fit-content;
+  color: var(--gs-accent);
+  font-weight: 600;
+  cursor: pointer;
+  padding: var(--gs-space-4) 0;
+}
+
+.sources dl {
+  margin: 0;
+  display: grid;
+  gap: var(--gs-space-4);
+}
+
+.sources dd {
+  font-family: var(--gs-mono);
+  color: var(--gs-ink);
+  font-size: 11px;
+  margin: 0;
+  user-select: all;
+}
+
+@container (width < 345px) {
+  .signal div {
+    padding: 8px 5px;
+  }
+
+  .signal dd {
+    font-size: 16px;
+  }
+
+  .controls button {
+    padding-inline: 2px;
+  }
+}
+
+@container (width < 315px) {
+  .controls button:nth-child(n) {
+    grid-column: span 6;
+  }
+
+  .controls button:last-child {
+    grid-column: span 12;
+  }
+
+  .scope select {
+    max-width: 95px;
+  }
+}
